@@ -51,7 +51,19 @@ class CameraGraphTests(unittest.TestCase):
 
     def test_detects_relative_depth_camera_info_topic(self):
         self.check_mutation(
-            lambda stage: stage.GetPrimAtPath("/ActionGraph/ros2_camera_info_helper").GetAttribute("inputs:topicName").Set("oak_d/camera_info"),
+            lambda stage: stage.GetPrimAtPath("/ActionGraph/ros2_camera_info_helper").GetAttribute("inputs:topicName").Set("oak/camera_info"),
+            "inputs:topicName",
+        )
+
+    def test_detects_wrong_clock_topic(self):
+        self.check_mutation(
+            lambda stage: stage.GetPrimAtPath("/jackal/ROS2_Graph/ClockGraph/ros2_publish_clock").GetAttribute("inputs:topicName").Set("/wrong_clock"),
+            "inputs:topicName",
+        )
+
+    def test_detects_wrong_odom_topic(self):
+        self.check_mutation(
+            lambda stage: stage.GetPrimAtPath("/jackal/ROS2_Graph/TFGraph/ros2_publish_odometry").GetAttribute("inputs:topicName").Set("/wrong_odom"),
             "inputs:topicName",
         )
 

@@ -108,16 +108,16 @@ def validate(scene: Path, *, local_jackal: bool = False,
         if not clipping or not 0 < clipping[0] <= 0.1 or clipping[1] <= clipping[0]:
             issues.append(f"Invalid camera clipping range: {clipping}")
     depth=node(cam+"/CamHelper","isaacsim.ros2.bridge.ROS2CameraHelper")
-    value(depth,"inputs:topicName","/oak_d/depth"); value(depth,"inputs:type","depth")
+    value(depth,"inputs:topicName","/oak/depth"); value(depth,"inputs:type","depth")
     value(depth,"inputs:frameId","oak_d_optical_frame")
     rgb=node(cam+"/RGBHelper","isaacsim.ros2.bridge.ROS2CameraHelper")
-    value(rgb,"inputs:topicName","/oak_d/rgb/image_raw"); value(rgb,"inputs:type","rgb")
+    value(rgb,"inputs:topicName","/oak/rgb/image_raw"); value(rgb,"inputs:type","rgb")
     value(rgb,"inputs:frameId","oak_d_optical_frame")
     info=node(cam+"/ros2_camera_info_helper","isaacsim.ros2.bridge.ROS2CameraInfoHelper")
-    value(info,"inputs:topicName","/oak_d/camera_info")
+    value(info,"inputs:topicName","/oak/camera_info")
     value(info,"inputs:frameId","oak_d_optical_frame")
     rgb_info=node(cam+"/RGBInfoHelper","isaacsim.ros2.bridge.ROS2CameraInfoHelper")
-    value(rgb_info,"inputs:topicName","/oak_d/rgb/camera_info")
+    value(rgb_info,"inputs:topicName","/oak/rgb/camera_info")
     value(rgb_info,"inputs:frameId","oak_d_optical_frame")
     for helper in (depth, rgb, info, rgb_info):
         connection(helper,"inputs:execIn",cam+"/CreateRP.outputs:execOut")
@@ -136,7 +136,31 @@ def validate(scene: Path, *, local_jackal: bool = False,
         value(camera, "omni:lensdistortion:opencvPinhole:imageSize", Gf.Vec2i(640, 400))
         for coefficient in ("s1", "s2", "s3", "s4"):
             value(camera, f"omni:lensdistortion:opencvPinhole:{coefficient}", 0.0)
-    print(f"Scene: {scene}\nRover graph: /cmd_vel to differential controller to 2 articulation controllers\nCamera graph: 640x400 at 10 Hz, /oak_d/depth, /oak_d/rgb/image_raw, /oak_d/camera_info")
+    clock_g = "/jackal/ROS2_Graph/ClockGraph"
+    clock_prim = stage.GetPrimAtPath(clock_g)
+    if not clock_prim.IsValid() or not clock_prim.IsActive():
+        issues.append(f"Clock graph {clock_g} is missing or inactive")
+    else:
+        pub_clock = node(clock_g + "/ros2_publish_clock", "isaacsim.ros2.bridge.ROS2PublishClock")
+        value(pub_clock, "inputs:topicName", "/clock")
+        connection(pub_clock, "inputs:execIn", clock_g + "/on_playback_tick.outputs:tick")
+        connection(pub_clock, "inputs:timeStamp", clock_g + "/isaac_read_simulation_time.outputs:simulationTime")
+
+    tf_g = "/jackal/ROS2_Graph/TFGraph"
+    tf_prim = stage.GetPrimAtPath(tf_g)
+    if not tf_prim.IsValid() or not tf_prim.IsActive():
+        issues.append(f"TF/Odometry graph {tf_g} is missing or inactive")
+    else:
+        pub_odom = node(tf_g + "/ros2_publish_odometry", "isaacsim.ros2.bridge.ROS2PublishOdometry")
+        value(pub_odom, "inputs:topicName", "/odom")
+        value(pub_odom, "inputs:odomFrameId", "odom")
+        value(pub_odom, "inputs:chassisFrameId", "base_link")
+        pub_raw_tf = node(tf_g + "/ros2_publish_raw_transform_tree", "isaacsim.ros2.bridge.ROS2PublishRawTransformTree")
+        value(pub_raw_tf, "inputs:topicName", "/tf")
+        value(pub_raw_tf, "inputs:parentFrameId", "odom")
+        value(pub_raw_tf, "inputs:childFrameId", "base_link")
+
+    print(f"Scene: {scene}\nRover graph: /cmd_vel to differential controller to 2 articulation controllers\nCamera graph: 640x400 at 10 Hz, /oak/depth, /oak/rgb/image_raw, /oak/camera_info, /oak/rgb/camera_info\nClock/Odom: /clock, /odom, /tf (odom -> base_link)")
     return issues
 
 

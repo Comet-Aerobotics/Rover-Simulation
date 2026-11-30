@@ -13,9 +13,9 @@ def generate_launch_description():
             output="screen",
             parameters=[{"use_sim_time": True}],
             remappings=[
-                ("image_rect", "/oak_d/depth"),
-                ("/camera_info", "/oak_d/camera_info"),
-                ("points", "/oak_d/points"),
+                ("image_rect", "/oak/depth"),
+                ("/camera_info", "/oak/camera_info"),
+                ("points", "/oak/points"),
             ],
         ),
     ])
