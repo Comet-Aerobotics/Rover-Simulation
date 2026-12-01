@@ -321,11 +321,10 @@ for($attempt=0;$attempt -lt 60;$attempt++){
 if(-not $healthy){throw 'ROS launch did not expose both expected nodes within 60 seconds; inspect /tmp/aiaa_rover_teleop.log in the rover container.'}
 & wsl.exe -d $distro --exec docker exec $container bash -lc 'source /opt/ros/humble/setup.bash && source /workspace/install/setup.bash && ros2 topic info /joy && ros2 topic info /cmd_vel'
 $isaacLauncher=Join-Path $PSScriptRoot 'start_isaac_sim.ps1'
-$scene=if($env:ROVER_SCENE){$env:ROVER_SCENE}else{'scenes/CAMERASYNCSSMOETIMES.usd'}
 if ($SandDeformation -or $env:ROVER_SAND_DEFORMATION -eq '1') {
   & $isaacLauncher -RosDistro 'humble' -SandDeformation -CpuPhysics:$CpuPhysics -GpuPhysics:$GpuPhysics -NoOak:$NoOak
 } else {
-  & $isaacLauncher -Scene $scene -RosDistro 'humble' -CpuPhysics:$CpuPhysics -GpuPhysics:$GpuPhysics -NoOak:$NoOak
+  & $isaacLauncher -RosDistro 'humble' -CpuPhysics:$CpuPhysics -GpuPhysics:$GpuPhysics -NoOak:$NoOak
 }
 Write-Host 'Startup commands issued. Confirm ROS Bridge and end-to-end command delivery in Isaac Sim.'
-Write-Host 'Open the configured scene and press Play; the rover Action Graph is driven by simulation playback.'
+Write-Host 'Open the selected scene and press Play; the rover Action Graph is driven by simulation playback.'

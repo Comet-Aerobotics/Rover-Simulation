@@ -38,19 +38,6 @@ if (-not $IsaacRoot) {
         'C:\isaac-sim\_build\windows-x86_64\release'
     }
 }
-if (-not $Scene) {
-    $Scene = if ($SandDeformation -or $env:ROVER_SAND_DEFORMATION -eq '1') {
-        Join-Path $repo 'scenes\in work\CAMERASYNCSSMOETIMES_55KG_SAND_CANDIDATE.usd'
-    } elseif ($env:ROVER_SCENE) {
-        $env:ROVER_SCENE
-    } else {
-        Join-Path $repo 'scenes\CAMERASYNCSSMOETIMES.usd'
-    }
-}
-if (-not [IO.Path]::IsPathRooted($Scene)) {
-    $Scene = Join-Path $repo $Scene
-}
-
 $kitExe = Join-Path $IsaacRoot 'kit\kit.exe'
 $appKit = Join-Path $IsaacRoot 'apps\isaacsim.exp.full.kit'
 if (-not (Test-Path -LiteralPath $kitExe)) {
@@ -59,10 +46,6 @@ if (-not (Test-Path -LiteralPath $kitExe)) {
 if (-not (Test-Path -LiteralPath $appKit)) {
     throw "Isaac Sim full application definition not found: $appKit"
 }
-if (-not (Test-Path -LiteralPath $Scene)) {
-    throw "Scene not found: $Scene"
-}
-
 $existing = Get-CimInstance Win32_Process |
     Where-Object { $_.Name -match '(?i)^isaac-sim(\.exe)?$|^kit(\.exe)?$' }
 if ($existing) {
@@ -77,6 +60,20 @@ if ($existing) {
         Write-Warning 'The OAK camera mode cannot be changed in an already running Isaac Sim process. Save and relaunch to apply -NoOak.'
     }
     return
+}
+
+if (-not $Scene) {
+    $Scene = if ($SandDeformation -or $env:ROVER_SAND_DEFORMATION -eq '1') {
+        Join-Path $repo 'scenes\in work\CAMERASYNCSSMOETIMES_55KG_SAND_CANDIDATE.usd'
+    } else {
+        & (Join-Path $PSScriptRoot 'select_rover_scene.ps1') -Repo $repo
+    }
+}
+if (-not [IO.Path]::IsPathRooted($Scene)) {
+    $Scene = Join-Path $repo $Scene
+}
+if (-not (Test-Path -LiteralPath $Scene -PathType Leaf)) {
+    throw "Scene not found: $Scene"
 }
 
 # Prefer the bundled Humble libraries to match the Docker ROS runtime.
