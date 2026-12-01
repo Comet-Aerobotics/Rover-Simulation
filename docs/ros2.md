@@ -15,17 +15,21 @@ Isaac camera/lidar/pose/clock graphs → image, depth, scan, TF, odometry, clock
 | --- | --- | --- | --- |
 | `/joy` | `sensor_msgs/msg/Joy` | Docker `joy_node` → `teleop_publisher` | Axis values change with the selected controller |
 | `/joy_left`, `/joy_right` | `sensor_msgs/msg/Joy` | Optional paired Joy nodes → `teleop_publisher` | Both devices must be fresh; left axis 1 requests linear motion and right axis 0 requests turning in the current launch code |
-| `/cmd_vel` | `geometry_msgs/msg/Twist` | `teleop_publisher` → Isaac drive graph(s) | Nonzero `linear.x`/`angular.z`, Isaac subscriber, wheel response |
-| `/oak_d/rgb/image_raw` | `sensor_msgs/msg/Image` | Isaac OAK graph → ROS consumers | Frame content, 640 × 400 target, timestamps |
-| `/oak_d/depth` | `sensor_msgs/msg/Image` | Isaac OAK graph → ROS consumers | Encoding, depth units, usable pixels |
-| `/oak_d/rgb/camera_info`, `/oak_d/camera_info` | `sensor_msgs/msg/CameraInfo` | Isaac camera-info helpers | Frame ID and calibration match corresponding stream |
+| `/cmd_vel` | `geometry_msgs/msg/Twist` | Teleop **or** Nav2 velocity smoother → Isaac drive graph | Run one command source at a time; verify subscriber and wheel response |
+| `/oak/rgb/image_raw` | `sensor_msgs/msg/Image` | Isaac OAK graph → ROS consumers | Frame content, 640 × 400 target, timestamps |
+| `/oak/depth` | `sensor_msgs/msg/Image` | Isaac OAK graph → ROS consumers | Encoding, depth units, usable pixels |
+| `/oak/rgb/camera_info`, `/oak/depth/camera_info` | `sensor_msgs/msg/CameraInfo` | Isaac camera-info helpers | Frame ID and calibration match corresponding stream |
 | `/scan` | `sensor_msgs/msg/LaserScan` | Isaac lidar graph | Range data and frame ID, independent of viewport ray display |
-| `/tf` | `tf2_msgs/msg/TFMessage` | Isaac transform graph | Camera/laser/base frame connectivity while driving |
-| `/clock` | `rosgraph_msgs/msg/Clock` | Isaac clock graph(s) | Advances during Play; inspect duplicate publishers if unexpected |
+| `/tf` | `tf2_msgs/msg/TFMessage` | Isaac plus RTAB-Map and static OAK optical TF in mapping mode | One owner per transform; verify connectivity while driving |
+| `/joint_states` | `sensor_msgs/msg/JointState` | Isaac articulation encoder publisher in mapping mode | Four wheel joint names and rad/s velocities |
+| `/odom` | `nav_msgs/msg/Odometry` | Isaac pose-derived odometry in teleop mode; wheel encoder node in mapping mode | Matching `odom → base_link` TF |
+| `/sim/ground_truth/odom` | `nav_msgs/msg/Odometry` | Isaac in mapping mode | Evaluation only |
+| `/map` | `nav_msgs/msg/OccupancyGrid` | RTAB-Map in mapping mode → Nav2 | Occupancy grid content and frame |
+| `/clock` | `rosgraph_msgs/msg/Clock` | Isaac `ClockGraph` | Advances during Play; `/ROS2_Connection_Test` uses `/isaac_test_clock` |
 
-The TF graph contains an odometry publisher, but its exact topic and frame semantics should be read from the running graph before building downstream navigation around it. Topic names alone cannot prove message content or synchronized timing. See [sensors](sensors.md) and [Action Graphs](isaac/action-graph.md).
+The canonical USD explicitly authors `/odom` and `/clock` on their graph publishers. Mapping mode changes the Isaac odometry topic in memory and disables its raw odom TF so RTAB-Map can own `odom → base_link`. Topic names alone cannot prove message content or synchronized timing. See [mapping](mapping.md), [sensors](sensors.md), and [Action Graphs](isaac/action-graph.md).
 
-To turn the OAK depth stream into a point cloud, use the rebuilt rover ROS container image, which includes `depth_image_proc`, then run `ros2 launch cometbot_control pointcloud.launch.py` in a ROS-sourced Humble shell. An already-running container keeps its old installed packages until it is updated or recreated. The launch file binds `image_rect` to `/oak_d/depth`, binds the derived `/camera_info` subscription to `/oak_d/camera_info`, and publishes `/oak_d/points`. From the repository root, run `python3 scripts/linux/check_camera_sync.py` to measure actual depth, CameraInfo, and exact timestamp pairs. Set `--min-depth-hz` to the wall-clock rate required by your application; the default is 1 Hz to detect a stalled stream while the simulation runs slower than real time.
+To turn the OAK depth stream into a point cloud, use the rover ROS container image, which includes `depth_image_proc`, then run `ros2 launch cometbot_control pointcloud.launch.py` in a ROS-sourced Humble shell. An already-running container keeps its old installed packages until it is updated or recreated. The launch maps `image_rect` to `/oak/depth`, the node's resolved `/camera_info` topic to `/oak/depth/camera_info`, and publishes `/oak/points`. This path produced a 640-column PointCloud2 in a live WSL test. From the repository root, run `python3 scripts/linux/check_camera_sync.py` to measure actual depth, CameraInfo, and exact timestamp pairs. Set `--min-depth-hz` to the wall-clock rate required by your application; the default is 1 Hz to detect a stalled stream while the simulation runs slower than real time. The 10 Hz cadence still needs a sustained GUI measurement.
 
 ## Joystick-to-Twist mapping
 

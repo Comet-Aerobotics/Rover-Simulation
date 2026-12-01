@@ -1,89 +1,34 @@
 # AIAA Isaac Sim Rover
 
-A reproducible workflow bridging NVIDIA Isaac Sim 6.1 with ROS 2 Humble for autonomous planetary rovers.
+A rover simulation connecting the canonical LunaLab USD scene in NVIDIA Isaac
+Sim 6.1 to ROS 2 Humble in WSL/Docker.
 
 ## Highlights
 
-* **Closed-loop simulation testing:** An agentic test harness connects a local Llama model (served with `llama.cpp`) to Isaac Sim via Model Context Protocol (MCP) tools. It commands test maneuvers, checks whether the rover actually moves forward in PhysX without tipping, and feeds back telemetry if an assertion fails so the model can adjust parameters.
-* **Hardware vs. simulation boundary:** The autonomy stack runs identical ROS 2 nodes whether driving the physical rover or running in simulation. The boundary is drawn at `/cmd_vel`: on the physical robot, commands route to a C++ SocketCAN driver controlling REV SPARK MAX motor controllers; in simulation, they route through the Omniverse ROS 2 Bridge to drive Isaac Sim wheel joints.
-* **Synthetic perception:** Streams 20 Hz OAK-D camera feeds and VLP-16 lidar scans into ROS 2 over Fast DDS, matching the physical robot's sensor topics.
-* **Terrain physics:** Runs in Isaac Sim 6.1 on a 1 cm DEM lunar ground mesh with PhysX GPU dynamics and an optional sand-rut deformation model.
-* **Performance:** Sustained **60 FPS simulation** (PhysX 5 GPU dynamic broadphase at 60 Hz physics steps) and **30 FPS edge processing** on Beelink mini-PC / Jetson.
-* **Verified on:** NVIDIA RTX A4000 (16GB VRAM), Isaac Sim 6.1, ROS 2 Humble (Fast DDS), Windows 11 with WSL 2 Ubuntu 22.04.
+* **One scene of record:** `scenes/CAMERASYNCSSMOETIMES.usd` contains the Jackal rover, 1 cm LunaLab terrain, sensors, physics, and ROS Action Graphs.
+* **Control:** Joystick teleop or Nav2 publishes `/cmd_vel` to the Isaac drive graph. Run only one command source at a time.
+* **Perception:** Isaac publishes rendered RGB and depth on `/oak/*`, VLP-16 LaserScan on `/scan`, and simulation time on `/clock`. The OAK depth is idealized renderer depth, not stereo matching.
+* **Mapping and navigation:** RTAB-Map RGB-D visual odometry and mapping, Nav2 navigation, and a W1→W2→W3 waypoint runner are available through the mapping launch. Live end-to-end acceptance is still required.
+* **Terrain evaluation:** Export the composed terrain mesh, RTAB-Map cloud/mesh, and compare overlap with Chamfer distance and elevation RMSE.
 
 ---
 
 ## System Architecture
 
-The autonomy stack runs identically on both targets. The boundary sits at `/cmd_vel` for actuation and the camera/lidar topics for feedback:
+The current simulation has two command modes. Teleop uses joystick input;
+mapping mode uses RTAB-Map for `map → odom → base_link` and Nav2 for `/cmd_vel`.
+See [mapping](docs/mapping.md) for the exact topic and frame contract.
 
 ```mermaid
-graph TD
-    classDef logic fill:#1a237e,stroke:#3f51b5,stroke-width:2px,color:#fff;
-    classDef hardware fill:#b71c1c,stroke:#f44336,stroke-width:2px,color:#fff;
-    classDef sim fill:#004d40,stroke:#009688,stroke-width:2px,color:#fff;
-    classDef bridge fill:#e65100,stroke:#ff9800,stroke-width:2px,color:#fff;
-    classDef agent fill:#4a148c,stroke:#9c27b0,stroke-width:2px,color:#fff;
-
-    subgraph AgentHarness ["Closed-Loop Agentic Testing Harness (SiTL)"]
-        LocalLLM["Local Open LLM (Llama 3 via llama.cpp)"]
-        MCP["Configurable MCP Server Bridge"]
-        TestRunner["Python Goal-Oriented Fuzzing & Assertion Harness"]
-        
-        LocalLLM <-->|Tool Calls / Responses| MCP
-        MCP <-->|Socket Bridge / Stage Control| IsaacBridge
-        TestRunner -->|1. Inject Test Goal| LocalLLM
-        TestRunner -->|2. Verify Ground-Truth Kinematics| PhysX
-        TestRunner -.->|3. Feedback on Failure / Self-Heal| LocalLLM
-    end
-    class LocalLLM,MCP,TestRunner agent;
-
-    subgraph LogicStack ["ROS 2 Core Autonomy Stack (Beelink Mini-PC / Docker)"]
-        Planner["State Machine & Teleop (cometbot_control)"]
-        Nav2["Nav2 Path Planner & Controller"]
-        MapLoc["Mapping, EKF State Estimation & TF Tree"]
-        TwistMux["Twist Mux / Safety Arbitration (/cmd_vel)"]
-        
-        Planner --> TwistMux
-        Nav2 --> TwistMux
-        MapLoc --> Nav2
-    end
-    class Planner,Nav2,MapLoc,TwistMux logic;
-
-    subgraph RealHW ["Physical Robot Hardware Boundary"]
-        CANNode["C++ CAN Interface Node"]
-        CANIsolator["CAN FD Isolator (RH02 Pro)"]
-        SparkMax["REV SPARK MAX Controller"]
-        NeoMotor["NEO Brushless Motor + Encoders"]
-        RealCam["OAK-D / Lidar Sensors"]
-        
-        CANNode --> CANIsolator --> SparkMax --> NeoMotor
-        NeoMotor -.->|Encoder Feedback| SparkMax -.->|CAN Frames| CANNode
-        RealCam -->|RGB-D / Scan| MapLoc
-    end
-    class CANNode,CANIsolator,SparkMax,NeoMotor,RealCam hardware;
-
-    subgraph IsaacSim ["Physical AI Simulation Boundary (NVIDIA Isaac Sim 6.1)"]
-        IsaacBridge["Omniverse ROS 2 Bridge (Fast DDS)"]
-        PhysX["PhysX 5.x GPU Articulation Dynamics (/jackal)"]
-        SimSensors["Synthetic OAK-D RGB-D & VLP-16 Prim Streams"]
-        
-        IsaacBridge --> PhysX
-        PhysX -.->|Joint States & Ground Truth Odom| IsaacBridge
-        SimSensors --> IsaacBridge
-    end
-    class IsaacBridge bridge;
-    class PhysX,SimSensors sim;
-
-    TwistMux ==>|"Option A: Physical Deploy"| CANNode
-    CANNode -.->|Joint State Feedback| MapLoc
-
-    TwistMux ==>|"Option B: Simulation Bridge"| IsaacBridge
-    IsaacBridge -.->|/oak_d/rgb, /scan, /odom| MapLoc
-
-    style RealHW stroke-dasharray: 5 5
-    style AgentHarness stroke:#e040fb,stroke-width:2px
-    style IsaacSim stroke:#76b900,stroke-width:2px
+flowchart LR
+    DEM["Canonical LunaLab USD terrain"] --> GT["Ground-truth PLY"]
+    ISAAC["Isaac Sim: Jackal + OAK + lidar"] -->|"/oak RGB-D, /scan, /clock"| RTAB["RTAB-Map visual SLAM"]
+    RTAB -->|"/map, /odom, TF"| NAV["Nav2"]
+    WAY["W1 → W2 → W3"] --> NAV
+    NAV -->|"/cmd_vel"| ISAAC
+    ISAAC -->|"/sim/ground_truth/odom"| EVAL["Evaluation"]
+    RTAB -->|"cloud or mesh PLY"| EVAL
+    GT --> EVAL
 ```
 
 ---
@@ -91,6 +36,10 @@ graph TD
 ## Closed-Loop Agentic Testing (SiTL)
 
 The [`agentic/`](agentic/README.md) directory contains a simulation-in-the-loop testing harness connecting local open-weights models (such as NVIDIA Nemotron, Meta Llama, or Qwen) to Isaac Sim using the Model Context Protocol (MCP):
+
+The current CLI defaults to a mock bridge; its reports do not establish live
+Isaac motion or sensor delivery. Use the ROS and Isaac checks in this guide for
+the integration described here.
 
 * **Tool execution via MCP:** The model inspects the USD stage and commands joint velocity using standard MCP tools (compatible with [`isaacsim-mcp-server`](https://github.com/whats2000/isaacsim-mcp-server) or custom tool servers).
 * **Ground-truth physical assertions:** The harness steps PhysX dynamics and validates that commanded wheel velocity actually moves the chassis forward along the +X axis without tipping over.
@@ -142,18 +91,19 @@ From PowerShell in the repository root:
 # 1. Inspect WSL, Docker, and USB joystick availability
 .\scripts\windows\start_rover_all.ps1 -Mode Diagnostics
 
-# 2. Start/reuse the ROS 2 container and open the canonical scene in Isaac Sim
+# 2. Start/reuse ROS 2 teleop and open the canonical scene in Isaac Sim
 .\scripts\windows\start_rover_all.ps1
 ```
 
+For visual SLAM and Nav2, close Isaac Sim and stop teleop, then use
+`.\scripts\windows\start_mapping.ps1`. This mode does not need a joystick.
+See the [mapping guide](docs/mapping.md) for TF ownership, checks, waypoints,
+and exports.
+
 Once Isaac Sim opens:
 1. Press **Play** (or spacebar) in Isaac Sim to start the PhysX simulation and ROS 2 bridges.
-2. Drive the rover using a gamepad or terminal keyboard fallback:
-
-```bash
-# Drive with terminal keyboard (no gamepad required)
-ros2 run teleop_twist_keyboard teleop_twist_keyboard
-```
+2. Drive the rover using the configured gamepad. Stop the project teleop node
+   before starting any other `/cmd_vel` source.
 
 To stop teleop nodes while leaving Isaac Sim open:
 ```powershell
@@ -168,10 +118,12 @@ Verify active topic rates and data across the Fast DDS bridge:
 
 | Stream / Topic | Expected Rate | Expected Data | Verification Command |
 | :--- | :--- | :--- | :--- |
-| `/scan` | ~20 Hz | 360° laser scan ranges (VLP-16) | `ros2 topic hz /scan` |
-| `/oak_d/rgb/image_raw` | ~20 Hz | 640×400 raw color frames | `ros2 topic hz /oak_d/rgb/image_raw` |
+| `/scan` | 10 Hz sensor rotation target | 360° laser scan ranges (VLP-16) | `ros2 topic hz /scan` |
+| `/oak/rgb/image_raw` | 10 Hz simulation target | 640×400 raw color frames | `ros2 topic hz /oak/rgb/image_raw` |
+| `/oak/depth` | 10 Hz simulation target | Renderer-derived depth image | `ros2 topic hz /oak/depth` |
+| `/clock` | During Play | Simulation time | `ros2 topic echo --once /clock` |
 | `/cmd_vel` $\to$ Articulation | Real-time | Joint motion on four wheel prims | Inspect Isaac Sim viewport |
-| `/tf` | ~20–60 Hz | Coordinate transforms (`odom` $\to$ `base_link`) | `ros2 run tf2_ros tf2_echo odom base_link` |
+| `/tf` | During Play | Transforms; mapping mode gives `odom` $\to$ `base_link` to RTAB-Map | `ros2 run tf2_ros tf2_echo odom base_link` |
 
 ### Visual Verification
 
@@ -197,8 +149,8 @@ For a guided walkthrough, explore the **[Onboarding Lessons](lessons/README.md)*
 ### Knowledge Check
 * *Why must the terrain collider use `physics:approximation = "none"` instead of a convex hull?*  
   *(Answer: A convex hull wraps outer vertices, bridging craters and causing the rover to float above depressions. Triangle mesh contact allows wheels to track exact terrain contours.)*
-* *What causes `[PointCloudXyzNode] Topics '/oak_d/depth' and '/camera_info' do not appear to be synchronized`?*  
-  *(Answer: The node must subscribe to `/oak_d/camera_info`; the warning also appears when CameraInfo continues but depth images stall. Inspect message counts and exact header pairs before attributing it to timestamp drift.)*
+* *What caused the historical `[PointCloudXyzNode] Topics '/oak/depth' and '/camera_info' do not appear to be synchronized` warning?*
+  *(Answer: The old consumer used the wrong CameraInfo name, and the reported window contained zero depth images. The current graph uses `/oak/depth` and `/oak/depth/camera_info`; inspect message counts and exact header pairs before attributing a new warning to timestamp drift.)*
 
 ---
 
@@ -218,7 +170,7 @@ To ensure this repository serves as an effective learning resource, we tested th
 | **Rover does not move on `/cmd_vel`** | Isaac Sim is paused | Click **Play** in Isaac Sim; confirm `ROS_DOMAIN_ID=0` matches across host and Docker. |
 | **No gamepad detected** | WSL 2 `/dev/input/js0` missing | Run the keyboard teleop fallback: `ros2 run teleop_twist_keyboard teleop_twist_keyboard`. |
 | **Lidar `/scan` topic empty** | Sensor Action Graph disabled | Inspect `/jackal/ActionGraph` in Isaac Sim and verify `LiDARGraph` is enabled. |
-| **Images absent or wrong** | Camera render product uncomposed | Check OAK camera prim `/jackal/base_link/camera` resolution (640×400) and viewport pipeline. |
+| **Images absent or wrong** | Camera render product uncomposed | Check OAK camera prim `/jackal/base_link/DM9098Pro_enclosure/OAK_D_Pro_RGB` and the 640×400 `/ActionGraph` render product. |
 
 ---
 
@@ -230,6 +182,7 @@ To ensure this repository serves as an effective learning resource, we tested th
 | Elevation, rocks, contact, and sand ruts | [Terrain](docs/terrain.md), [environment](docs/environment.md) | `config/terrain.yaml`, `/Lunalab/Terrain/terrain_mesh` |
 | Rover mass, wheels, and drive mechanics | [Rover](docs/rover.md), [Action Graphs](docs/isaac/action-graph.md) | `/jackal`, `/jackal/ActionGraph` in USD |
 | RGB/depth, lidar, TF, and clock | [Sensors](docs/sensors.md) | Camera/lidar prims and USD graphs |
+| Visual SLAM, Nav2, waypoints, and terrain metrics | [Mapping](docs/mapping.md) | `mapping.launch.py`, `navigation.launch.py`, `evaluation/` |
 | Controller mapping and ROS topics | [ROS 2](docs/ros2.md) | `config/{joy,controller,ros}.yaml`, `cometbot_control` |
 | Startup and shutdown | [Launch guide](docs/setup/launch.md), [Windows scripts](scripts/windows/README.md) | `scripts/windows/` |
 | Tests and performance benchmarks | [Tests](tests/README.md), [performance](docs/performance-analysis.md), [known issues](docs/known-issues.md) | Validators and recorded measurements |

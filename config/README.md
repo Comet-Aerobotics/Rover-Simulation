@@ -9,7 +9,9 @@ These YAML files express project intent. Some values are loaded directly by ROS 
 | `controller.yaml` | Axis indices, shaping, Twist rate, optional enable button | `teleop_publisher` reads it through `teleop.launch.py` |
 | `ros.yaml` | Intended Humble/Fast DDS/domain 0 settings | Parity reference; actual container/Kit environment comes from Compose, `.env`, and launcher |
 | `simulation.yaml` | Scene path, stage scale, robot joints/geometry, camera topics | Documentation/parity record; USD is authoritative for active prim values |
+| `nav2.yaml` | Nav2 controllers, costmaps, footprint radius, speed limits | Loaded by `navigation.launch.py`; conservative targets need runtime acceptance |
+| `waypoints.yaml` | W1→W2→W3 map poses | Loaded by `fixed_trajectory`; the current three map poses planned and completed in a live canonical-scene Nav2 run |
 
-For example, `simulation.yaml` records a 55 kg rover estimate, but the canonical base-link USD authors `physics:mass = 0`; the explicit approximately 55 kg mass is in the separate working candidate. Likewise, two saved differential drive graphs have different wheel geometry. Verify the composed scene before using YAML as a physical measurement.
+For example, `simulation.yaml` retains the legacy `estimated_total_mass_kg` name for the user's measured 55 kg total. The canonical USD authors 53.092 kg on the base link and 0.477 kg on each of four wheels; center of mass and inertia remain geometry-derived. The imported standalone differential drive graph has different wheel geometry, but it is inactive in the composed scene. Verify the composed scene before treating a YAML parity value as a physical measurement.
 
-See [terrain variables](../docs/terrain.md), [rover parameters](../docs/rover.md), [ROS mapping](../docs/ros2.md), and [sensor outputs](../docs/sensors.md). Local installation paths and ROS domain overrides belong in `.env`, not in these shared YAML files.
+See [terrain variables](../docs/terrain.md), [rover parameters](../docs/rover.md), [ROS flow](../docs/ros2.md), [SLAM and navigation](../docs/mapping.md), and [sensor outputs](../docs/sensors.md). Local installation paths and ROS domain overrides belong in `.env`, not in these shared YAML files.

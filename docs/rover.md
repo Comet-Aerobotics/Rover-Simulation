@@ -20,17 +20,16 @@ The selected robot is a local Jackal USD asset composed under `/jackal`. Its bod
 | Imported standalone drive graph | `/jackal/ROS2_Graph/DriveGraph` | Kept active in the reusable Jackal asset, but inactive in composed rover scenes; it does not compete with the scene controller |
 | Wheel collision | Four cylinder colliders | Contact geometry is distinct from wheel render meshes |
 
-The intended drive graph's numerical acceleration and speed limits are stage-authored values that have not been calibrated as SI limits. Do not retune them just because they appear large; the user has observed controller-driven motion in the 55 kg candidate. [Action Graphs](isaac/action-graph.md) lists the duplicate graph and audit procedure.
+The intended drive graph's numerical acceleration and speed limits are stage-authored values that have not been calibrated as SI limits. Do not retune them just because they appear large; the historical 55 kg candidate was driven successfully, but canonical handling still needs acceptance. [Action Graphs](isaac/action-graph.md) lists the duplicate graph and audit procedure.
 
 ## Mass and physics variants
 
 | Scene | Authored base-link mass | Wheel mass | Interpretation |
 | --- | ---: | ---: | --- |
-| Canonical `scenes/CAMERASYNCSSMOETIMES.usd` | `0.0` kg | About `0.477` kg per wheel | A zero authored base mass is not a measured total vehicle mass; PhysX may infer mass from shapes and densities. Dynamic acceptance is still needed. |
-| `in work` 55 kg candidate | About `53.092` kg | Four × `0.477` kg | About 55 kg total by this explicit accounting. User-confirmed controller motion applies to this candidate. |
-| Generated sand candidate | Copied from 55 kg candidate | Same four wheel values | Sand changes the ground representation, not the stated mass target. |
+| Canonical `scenes/CAMERASYNCSSMOETIMES.usd` | `53.092` kg | Four × `0.477` kg | Explicit 55 kg total, using the user's measured value. The base-link mass is authored in the scene root layer. |
+| Generated sand derivative | Copied from canonical | Same four wheel values | The current generated sand scene inherits the same 55 kg total. |
 
-`config/simulation.yaml` records the 55 kg estimate, wheel radius, separation, and expected joint names as project intent. It does not automatically patch the canonical USD. `isaac/diagnostics/set_rover_mass.py` is a scene-editing helper; read its target and save behavior before use. The tracked canonical stage remains separate from the working candidate.
+The user confirmed 55 kg as the modified rover's measured total mass. `config/simulation.yaml` retains this value under its legacy `estimated_total_mass_kg` key. The canonical USD now authors 53.092 kg on the base link and retains the four 0.477 kg wheel masses. PhysX still derives the base link's center of mass and inertia from the geometry because those values are not physically measured; contact and handling require runtime acceptance. The former 55 kg working candidate is no longer in the active scene directory.
 
 The stage is Z-up, 1 m per USD unit. The saved `/physicsScene` now uses CPU dynamics and MBP broadphase with 60 physics steps per second. A headless comparison found CPU dynamics substantially faster for this small rover scene while retaining powered motion. Use `-GpuPhysics` for a comparison launch; GUI handling and soil calibration still need acceptance. See [performance analysis](performance-analysis.md).
 

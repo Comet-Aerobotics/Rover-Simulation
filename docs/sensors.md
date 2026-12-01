@@ -1,6 +1,6 @@
 # Cameras, lidar, and robot state outputs
 
-Sensors are prims in the saved USD. Action Graph nodes create render products or read sensor/pose data and publish ROS 2 messages during playback. A visible camera or lidar model alone does not prove that a ROS topic is publishing useful data. The paths below were checked in the composed canonical and 55 kg scenes; topic delivery and image content depend on the running stage and bridge.
+Sensors are prims in the saved canonical USD. Action Graph nodes create render products or read sensor/pose data and publish ROS 2 messages during playback. A visible camera or lidar model alone does not prove that a ROS topic is publishing useful data; topic delivery and image content depend on the running stage and bridge.
 
 ## OAK-style RGB and depth camera
 
@@ -11,19 +11,19 @@ On a rover, RGB can support visual inspection, object detection, and terrain cla
 | Item | Saved value or path | Use and limit |
 | --- | --- | --- |
 | Camera prim | `/jackal/base_link/DM9098Pro_enclosure/OAK_D_Pro_RGB` | Camera attached to the rover enclosure |
-| Active camera graph | `/ActionGraph` in canonical/sand; `/CameraActionGraph` in the modified 55 kg rigid candidate | Creates a 640 × 400 render product and publishes RGB, depth, and camera info |
-| RGB image | `/oak_d/rgb/image_raw` | `sensor_msgs/msg/Image`; inspect pixels and timestamps, not topic existence alone |
-| Depth image | `/oak_d/depth` | `sensor_msgs/msg/Image`; inspect encoding, units, and invalid pixels in the consumer |
-| Camera info | `/oak_d/rgb/camera_info` and `/oak_d/camera_info` | Separate graph nodes; compare intrinsics and frame IDs with the chosen image stream |
+| Active camera graph | `/ActionGraph` | Creates a 640 × 400 render product and publishes RGB, depth, and camera info |
+| RGB image | `/oak/rgb/image_raw` | `sensor_msgs/msg/Image`; inspect pixels and timestamps, not topic existence alone |
+| Depth image | `/oak/depth` | `sensor_msgs/msg/Image`; inspect encoding, units, and invalid pixels in the consumer |
+| Camera info | `/oak/rgb/camera_info` and `/oak/depth/camera_info` | Separate graph nodes; compare intrinsics and frame IDs with the chosen image stream |
 | Frame ID | `oak_d_optical_frame` | Authored on camera publisher nodes; verify it connects to the robot TF tree |
 | Clipping range | 0.05–1000 m | Geometry outside the range does not render into this camera |
 | Authored lens values | Focal length about 23.9075; horizontal aperture 19.2; vertical aperture 12.0 | USD camera parameters, not a physical calibration certificate |
 
-The stage also contains two infrared camera prims under `camera_link`, a `third_person` camera, three fixed `/World/Cameras/*` views, and a second 640 × 480 render product aimed at the OAK RGB camera. Their presence does not mean they publish the current RGB/depth topics. The active 640 × 400 graph is the path to inspect first. A legacy camera-info helper is disabled. The modified 55 kg rigid candidate's camera prim is 5.389 m from its named enclosure and fails the forward-axis check; that camera pose needs review before using its imagery for rover-mounted perception. Camera-info calibration has not been checked against hardware.
+The stage also contains two infrared camera prims under `camera_link`, a `third_person` camera, three fixed `/World/Cameras/*` views, and a second 640 × 480 render product aimed at the OAK RGB camera. Their presence does not mean they publish the current RGB/depth topics. The active 640 × 400 graph is the path to inspect first. A legacy camera-info helper is disabled. Camera-info calibration has not been checked against hardware.
 
 This simulation currently models an OAK-like **output interface**, not the OAK-D Pro's complete sensing process. The active graph renders one rover-mounted camera viewpoint and derives RGB and depth images from Isaac Sim's scene renderer; it does not stereo-match the two infrared prims, project IR dots, model low-texture depth failures, emulate the onboard DepthAI processor, or publish an OAK IMU stream. Rendered depth is therefore an idealized geometry measurement, not a validated prediction of real OAK stereo accuracy on sand. The camera model and CameraInfo still require content and calibration acceptance before using them for physical sensor validation.
 
-The launcher sets the OAK prim's `omni:sensor:tickRate` to 10 Hz in memory unless `ROVER_OAK_TICK_RATE_HZ` selects another rate; some saved scenes have no authored rate. A drained ROS probe counted 36 RGB and 36 depth messages over four simulated seconds at 10 Hz, versus six of each at 2 Hz. For fast controller use, `-NoOak` disables the active OAK graph before Play, including `/CameraActionGraph` in the modified 55 kg rigid candidate; image and camera-info streams then stop, while lidar, TF, clock, and driving remain. Fresh full-GUI camera-off runs measured 58.0–61.7 FPS while idle and 56.0 FPS while driving, versus roughly 40–45 with OAK enabled. A matched Tracy trace found that much of this gap is a timeline scheduling change: camera-on fast mode executes roughly three times as many physics updates per displayed frame. With the timeline mode matched, OAK adds about 1.1–2.3 ms/frame. See [performance analysis](performance-analysis.md).
+The launcher sets the OAK prim's `omni:sensor:tickRate` to 10 Hz in memory unless `ROVER_OAK_TICK_RATE_HZ` selects another rate. A drained historical ROS probe counted 36 RGB and 36 depth messages over four simulated seconds at 10 Hz, versus six of each at 2 Hz. For fast controller use, `-NoOak` disables the active OAK graph before Play; image and camera-info streams then stop, while lidar, TF, clock, and driving remain. Earlier full-GUI runs measured roughly 40–45 FPS with OAK enabled. Those measurements have not been repeated on the current canonical scene. See [performance analysis](performance-analysis.md).
 
 ## VLP-16 lidar and visualization
 
@@ -42,16 +42,16 @@ The shared Jackal lidar USD was edited to enable ray and point drawing. Reload t
 
 | Graph | Data path | Check |
 | --- | --- | --- |
-| `/jackal/ROS2_Graph/TFGraph` | Robot pose/odometry → ROS transforms and odometry | Observe `/tf` and inspect frame names and continuity |
-| `/jackal/ROS2_Graph/ClockGraph` | Simulation time → ROS clock | Verify `/clock` advances only during Play |
-| `/ROS2_Connection_Test` | Additional clock publication graph | Inspect before changing duplicate time publishers |
+| `/jackal/ROS2_Graph/TFGraph` | Pose-derived `/odom` and transforms in normal mode; `/sim/ground_truth/odom` without Isaac's raw odom TF in mapping mode | Inspect frame names and continuity |
+| `/jackal/ROS2_Graph/ClockGraph` | Simulation time → `/clock` | Verify it advances only during Play |
+| `/ROS2_Connection_Test` | Connection-test clock → `/isaac_test_clock` | Does not publish a second `/clock` |
 
-A sampled `/tf` message contained laser and camera frames despite earlier PoseTree warnings. That sample does not prove every transform is correct over a drive. Camera and lidar graphs also depend on the ROS 2 Bridge, matching domain/middleware, and a playing timeline.
+A prior `/tf` sample contained laser and camera frames despite earlier PoseTree warnings. The mapping launch adds `base_link → oak_d_optical_frame` from the canonical camera mount. Verify the full TF tree during a drive. Camera and lidar graphs also depend on the ROS 2 Bridge, matching domain/middleware, and a playing timeline. See [mapping](mapping.md) for TF ownership.
 
 ## Practical acceptance sequence
 
 1. Start the intended scene, press **Play**, and confirm the ROS 2 Bridge loaded. Record the exact scene and domain.
-2. In the ROS container, inspect `ros2 topic info /oak_d/rgb/image_raw`, `/oak_d/depth`, `/scan`, `/tf`, and `/clock`. A topic with a publisher is only a wiring check.
+2. In the ROS container, inspect `ros2 topic info /oak/rgb/image_raw`, `/oak/depth`, `/scan`, `/tf`, and `/clock`. A topic with a publisher is only a wiring check.
 3. Receive a real image and scan. Check image dimensions/content, depth encoding, scan range array, timestamps, and frame IDs. Compare the camera image against a visible landmark.
 4. Move the rover gently. Confirm the camera view and laser/TF frames change with it, and compare the viewport ray/point overlay with `/scan` separately.
 5. If frames stop during sand updates, verify that the scene was built with visible collision tiles and the runtime printed `AIAA_SAND_READY`; see [terrain](terrain.md).

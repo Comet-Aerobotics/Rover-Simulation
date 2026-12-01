@@ -10,7 +10,7 @@ class CameraSyncTask(AgenticTask):
 
     Directly addresses PointCloudXyzNode / image_transport warnings where CameraInfo
     continues publishing while depth frames drop or timestamp skews prevent pairing:
-      [WARN] [PointCloudXyzNode]: [image_transport] Topics '/oak_d/depth' and
+      [WARN] [PointCloudXyzNode]: [image_transport] Topics '/oak/depth' and
       '/camera_info' do not appear to be synchronized. In the last 10s:
          Image messages received: 0
          CameraInfo messages received: 24
@@ -21,7 +21,7 @@ class CameraSyncTask(AgenticTask):
     name = "OAK-D Depth and CameraInfo Stream Synchronization"
     description = (
         "Audits the /ActionGraph render product and ROS 2 camera helpers. "
-        "Verifies that '/oak_d/depth' and '/oak_d/camera_info' publish at matching rates, "
+        "Verifies that '/oak/depth' and '/oak/depth/camera_info' publish at matching rates, "
         "share the same render product (/Render/RenderProduct_OAK_RGB), share the "
         "'oak_d_optical_frame' frameId, and generate synchronized timestamped pairs."
     )

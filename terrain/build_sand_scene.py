@@ -16,8 +16,8 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from terrain.generate import ROOT, read_config
 
-DEFAULT_SOURCE = ROOT / "scenes/in work/CAMERASYNCSSMOETIMES_55KG_CANDIDATE.usd"
-DEFAULT_OUTPUT = ROOT / "scenes/in work/CAMERASYNCSSMOETIMES_55KG_SAND_CANDIDATE.usd"
+DEFAULT_SOURCE = ROOT / "scenes/CAMERASYNCSSMOETIMES.usd"
+DEFAULT_OUTPUT = ROOT / "scenes/CAMERASYNCSSMOETIMES_SAND_CANDIDATE.usd"
 TILE_ROOT = "/Lunalab/Terrain/terrain_mesh/RutCollisionTiles"
 
 

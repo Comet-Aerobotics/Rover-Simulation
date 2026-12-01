@@ -1,0 +1,17 @@
+# Survey waypoints in /map frame starting from t=0 pose (world (0.99, -1.17),
+# facing -X_world = +X_map) straight into the crater at world (-0.30, -1.08).
+enabled: true
+frame_id: map
+poses:
+  - name: W1
+    x: 0.7
+    y: 0.0
+    yaw_rad: 0.0
+  - name: W2
+    x: 1.3
+    y: 0.0
+    yaw_rad: 0.0
+  - name: W3
+    x: 1.5
+    y: 0.3
+    yaw_rad: 0.5

@@ -12,6 +12,7 @@ requires-python = ">=3.10"
 terrain = ["numpy>=1.26", "PyYAML>=6"]
 usd-audit = ["usd-core>=24.08"]
 test = ["pytest>=8", "numpy>=1.26", "PyYAML>=6"]
+evaluation = ["numpy>=1.26", "scipy>=1.11", "plyfile>=1.0", "matplotlib>=3.8", "usd-core>=24.08"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

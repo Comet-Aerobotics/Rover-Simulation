@@ -1,0 +1,141 @@
+{
+  "configById": {
+    "3D!main_3d": {
+      "cameraState": {
+        "perspective": true,
+        "distance": 8,
+        "phi": 60,
+        "thetaOffset": 45,
+        "targetOffset": [2.5, 0, 0]
+      },
+      "followTf": "map",
+      "scene": {
+        "transforms": {
+          "showLabel": true,
+          "editable": false
+        }
+      },
+      "transforms": {},
+      "topics": {
+        "/rtabmap/cloud_map": {
+          "visible": true,
+          "pointSize": 4,
+          "colorMode": "rgb"
+        },
+        "/map": {
+          "visible": true
+        },
+        "/plan": {
+          "visible": true,
+          "lineWidth": 0.05
+        },
+        "/scan": {
+          "visible": true,
+          "pointSize": 3
+        },
+        "/local_costmap/costmap": {
+          "visible": true
+        }
+      },
+      "layers": {
+        "grid": {
+          "visible": true,
+          "frameLocked": true,
+          "label": "Grid",
+          "layerId": "foxglove.Grid",
+          "size": 12,
+          "divisions": 12
+        }
+      }
+    },
+    "Image!oak_rgb": {
+      "cameraState": {
+        "distance": 20,
+        "perspective": true,
+        "phi": 60,
+        "target": [0, 0, 0],
+        "targetOffset": [0, 0, 0],
+        "targetOrientation": [0, 0, 0, 1],
+        "thetaOffset": 45,
+        "fovy": 45,
+        "near": 0.5,
+        "far": 5000
+      },
+      "followMode": "follow-pose",
+      "scene": {},
+      "transforms": {},
+      "topics": {},
+      "layers": {},
+      "publish": {
+        "type": "point",
+        "poseTopic": "/move_base_simple/goal",
+        "pointTopic": "/clicked_point",
+        "poseEstimateTopic": "/initialpose",
+        "poseEstimateXDeviation": 0.5,
+        "poseEstimateYDeviation": 0.5,
+        "poseEstimateThetaDeviation": 0.26179939
+      },
+      "imageMode": {
+        "imageTopic": "/oak/rgb/image_raw",
+        "calibrationTopic": "/oak/rgb/camera_info"
+      }
+    },
+    "Image!oak_depth": {
+      "cameraState": {
+        "distance": 20,
+        "perspective": true,
+        "phi": 60,
+        "target": [0, 0, 0],
+        "targetOffset": [0, 0, 0],
+        "targetOrientation": [0, 0, 0, 1],
+        "thetaOffset": 45,
+        "fovy": 45,
+        "near": 0.5,
+        "far": 5000
+      },
+      "followMode": "follow-pose",
+      "scene": {},
+      "transforms": {},
+      "topics": {},
+      "layers": {},
+      "publish": {
+        "type": "point",
+        "poseTopic": "/move_base_simple/goal",
+        "pointTopic": "/clicked_point",
+        "poseEstimateTopic": "/initialpose",
+        "poseEstimateXDeviation": 0.5,
+        "poseEstimateYDeviation": 0.5,
+        "poseEstimateThetaDeviation": 0.26179939
+      },
+      "imageMode": {
+        "imageTopic": "/oak/depth",
+        "calibrationTopic": "/oak/depth/camera_info"
+      }
+    },
+    "RosOut!logs": {
+      "searchTerms": [],
+      "minLogLevel": 2
+    }
+  },
+  "globalVariables": {},
+  "userNodes": {},
+  "playbackConfig": {
+    "speed": 1
+  },
+  "layout": {
+    "direction": "row",
+    "first": "3D!main_3d",
+    "second": {
+      "direction": "column",
+      "first": {
+        "direction": "row",
+        "first": "Image!oak_rgb",
+        "second": "Image!oak_depth",
+        "splitPercentage": 50
+      },
+      "second": "RosOut!logs",
+      "splitPercentage": 60
+    },
+    "splitPercentage": 62
+  }
+}

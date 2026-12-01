@@ -1,9 +1,13 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <profiles xmlns="http://www.eprosima.com/XMLSchemas/fastRTPS_Profiles">
-  <!-- Intentionally no hard-coded initialPeers. Use normal discovery on the WSL host network. -->
-  <participant profile_name="rover_default" is_default_profile="true">
+  <participant profile_name="rover_wsl" is_default_profile="true">
     <rtps>
-      <builtin><avoid_builtin_multicast>false</avoid_builtin_multicast></builtin>
+      <builtin>
+        <initialPeersList>
+          <locator><udpv4><address>${ROVER_DDS_PEER_IP}</address></udpv4></locator>
+          <locator><udpv4><address>${ROVER_DDS_LOCAL_IP}</address></udpv4></locator>
+        </initialPeersList>
+      </builtin>
     </rtps>
   </participant>
 </profiles>

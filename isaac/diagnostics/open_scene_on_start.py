@@ -12,6 +12,8 @@ from pathlib import Path
 import sys
 
 import omni.kit.app
+import omni.graph.core as og
+import omni.timeline
 import omni.usd
 from pxr import Sdf
 
@@ -31,6 +33,7 @@ if physics_mode not in ("0", "1"):
 cpu_physics = physics_mode == "1"
 sand_deformation = os.environ.get("AIAA_ROVER_SAND_DEFORMATION") == "1"
 oak_enabled = os.environ.get("AIAA_ROVER_OAK_ENABLED", "1") != "0"
+visual_odom = os.environ.get("AIAA_ROVER_VISUAL_ODOM", "0") == "1"
 oak_tick_rate = float(os.environ.get("AIAA_ROVER_OAK_TICK_RATE_HZ", "10"))
 if not math.isfinite(oak_tick_rate) or oak_tick_rate < 0:
     raise ValueError("AIAA_ROVER_OAK_TICK_RATE_HZ must be nonnegative")
@@ -55,6 +58,51 @@ async def _configure_scene():
                 legacy_drive.IsValid() and legacy_drive.IsActive()):
             raise RuntimeError("Scene has two active drive graphs; deactivate "
                                "/jackal/ROS2_Graph/DriveGraph in the USD scene layer")
+
+        if visual_odom:
+            raw_tf = stage.GetPrimAtPath(
+                "/jackal/ROS2_Graph/TFGraph/ros2_publish_raw_transform_tree")
+            odom_pub = stage.GetPrimAtPath(
+                "/jackal/ROS2_Graph/TFGraph/ros2_publish_odometry")
+            if not raw_tf.IsValid() or not odom_pub.IsValid():
+                raise RuntimeError("Visual odometry mode requires the saved TFGraph")
+            raw_tf.SetActive(False)
+            odom_pub.CreateAttribute("inputs:topicName", Sdf.ValueTypeNames.String).Set(
+                "/sim/ground_truth/odom")
+            print("AIAA_ODOM_OWNER rtabmap; simulator_topic=/sim/ground_truth/odom",
+                  flush=True)
+
+        joint_graph_path = "/jackal/ROS2_Graph/JointStateGraph"
+        if not stage.GetPrimAtPath(joint_graph_path).IsValid():
+            og.Controller.edit(
+                {"graph_path": joint_graph_path, "evaluator_name": "push",
+                 "pipeline_stage": og.GraphPipelineStage.GRAPH_PIPELINE_STAGE_SIMULATION},
+                {
+                    og.Controller.Keys.CREATE_NODES: [
+                        ("OnPlaybackTick", "omni.graph.action.OnPlaybackTick"),
+                        ("ReadJointState", "isaacsim.sensors.physics.IsaacReadJointState"),
+                        ("ROS2Context", "isaacsim.ros2.bridge.ROS2Context"),
+                        ("PublishJointState", "isaacsim.ros2.bridge.ROS2PublishJointState"),
+                    ],
+                    og.Controller.Keys.CONNECT: [
+                        ("OnPlaybackTick.outputs:tick", "ReadJointState.inputs:execIn"),
+                        ("ReadJointState.outputs:execOut", "PublishJointState.inputs:execIn"),
+                        ("ROS2Context.outputs:context", "PublishJointState.inputs:context"),
+                        ("ReadJointState.outputs:jointNames", "PublishJointState.inputs:jointNames"),
+                        ("ReadJointState.outputs:jointPositions", "PublishJointState.inputs:jointPositions"),
+                        ("ReadJointState.outputs:jointVelocities", "PublishJointState.inputs:jointVelocities"),
+                        ("ReadJointState.outputs:jointEfforts", "PublishJointState.inputs:jointEfforts"),
+                        ("ReadJointState.outputs:jointDofTypes", "PublishJointState.inputs:jointDofTypes"),
+                        ("ReadJointState.outputs:stageMetersPerUnit", "PublishJointState.inputs:stageMetersPerUnit"),
+                        ("ReadJointState.outputs:sensorTime", "PublishJointState.inputs:sensorTime"),
+                    ],
+                    og.Controller.Keys.SET_VALUES: [
+                        ("ReadJointState.inputs:prim", Sdf.Path("/jackal")),
+                        ("PublishJointState.inputs:topicName", "/joint_states"),
+                    ],
+                },
+            )
+            print("AIAA_JOINT_STATE topic=/joint_states prim=/jackal", flush=True)
 
         if not oak_enabled:
             for graph_path in ("/ActionGraph", "/CameraActionGraph"):
@@ -84,6 +132,9 @@ async def _configure_scene():
                 sys.path.insert(0, str(repo))
             from isaac.terrain.sand_runtime import start
             start(stage)
+        if os.environ.get("AIAA_ROVER_HEADLESS") == "1":
+            omni.timeline.get_timeline_interface().play()
+            print("AIAA_HEADLESS_AUTOPLAY started", flush=True)
         return
     if not cpu_physics and not sand_deformation:
         print("AIAA_SCENE_CONFIG skipped: no rover physics scene", flush=True)

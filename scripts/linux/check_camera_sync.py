@@ -31,7 +31,7 @@ def main():
     node = rclpy.create_node("oak_camera_sync_probe")
     subscriptions = [
         node.create_subscription(Image, "/oak/depth", lambda msg: depth_stamps.update([stamp(msg)]), qos_profile_sensor_data),
-        node.create_subscription(CameraInfo, "/oak/camera_info", lambda msg: info_stamps.update([stamp(msg)]), qos_profile_sensor_data),
+        node.create_subscription(CameraInfo, "/oak/depth/camera_info", lambda msg: info_stamps.update([stamp(msg)]), qos_profile_sensor_data),
     ]
     try:
         start = time.monotonic()

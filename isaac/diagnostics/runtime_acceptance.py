@@ -11,6 +11,7 @@ import asyncio
 import json
 import os
 from pathlib import Path
+import sys
 import traceback
 
 import numpy as np
@@ -142,6 +143,14 @@ async def _run() -> None:
         differential = stage.GetPrimAtPath("/jackal/ActionGraph/differential_controller")
         local_ros_result: dict[str, object] = {"tested": False}
         try:
+            manager = app.get_extension_manager()
+            manager.set_extension_enabled_immediate("isaacsim.ros2.bridge", True)
+            isaac_root = Path(os.environ.get(
+                "ISAAC_SIM_ROOT", r"C:\isaac-sim\_build\windows-x86_64\release"
+            ))
+            ros_python = isaac_root / "exts" / "isaacsim.ros2.core" / "humble" / "rclpy"
+            if str(ros_python) not in sys.path:
+                sys.path.insert(0, str(ros_python))
             import rclpy
             from geometry_msgs.msg import Twist
 

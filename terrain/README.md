@@ -9,7 +9,7 @@ This package owns offline elevation processing, scene-copy builders, validators,
 | `build_scene_candidate.py` | Copy canonical scene, refresh DEM heights, add seven placed-rock colliders | Yes, separate output only; refuses overwrite |
 | `repair.py` | Narrow collider repair on an existing terrain mesh | Yes, separate output with `--apply` |
 | `validate.py` | Audit normal terrain/rock geometry and colliders | No |
-| `build_sand_scene.py` | Copy 55 kg candidate and make 176 visible/colliding sand tiles | Yes, separate output; explicit `--overwrite` |
+| `build_sand_scene.py` | Copy the canonical scene and make 176 visible/colliding sand tiles | Yes, separate output; explicit `--overwrite` |
 | `validate_sand_scene.py` | Audit tile visibility, contact, seams, and height bounds | No |
 
 The ground path is `/Lunalab/Terrain/terrain_mesh`. The standard grid is 650 × 1000 at 1 cm spacing; each cell yields two triangles. The normal collider is static with `physics:approximation = none`. Sand mode retains the original points as the baseline but renders and collides through tiles.

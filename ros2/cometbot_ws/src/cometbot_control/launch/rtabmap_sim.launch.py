@@ -76,6 +76,20 @@ def generate_launch_description():
             ],
         ),
         Node(
+            package="cometbot_control",
+            executable="wheel_odometry",
+            name="wheel_odometry",
+            output="screen",
+            parameters=[{
+                "use_sim_time": use_sim_time,
+                "odom_topic": "/odom",
+                "odom_frame": "odom",
+                "base_frame": "base_link",
+                "wheel_radius_m": 0.098,
+                "track_width_m": 0.3755,
+            }],
+        ),
+        Node(
             package="rtabmap_slam",
             executable="rtabmap",
             namespace="rtabmap",

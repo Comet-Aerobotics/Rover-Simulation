@@ -12,7 +12,7 @@ The supported ROS container is `aiaa_rover_dev`, built from `docker/compose.yaml
 | Workspace | `../ros2/cometbot_ws` → `/workspace` | Container builds package and sources `/workspace/install/setup.bash` |
 | Config | `../config` → `/opt/rover/config:ro` | Joy and teleop YAML available read-only |
 | Input | `/dev/input` mount plus character-device read rule in the current working Compose file | Selected `jsN` device(s) must exist and be readable when teleop starts |
-| DDS profile | `docker/fastdds.xml` | No historical fixed initial peer |
+| DDS profile | `docker/fastdds.xml` plus `docker/fastdds_udp.xml` | Launchers resolve WSL guest/gateway IPs and apply matching UDP peers and 4 MiB socket buffers |
 
 The launcher checks joystick visibility in WSL, selects one device or an optional pair, and probes whether the container can open them. If a running container has stale device access and no active teleop, it can recreate it. If active teleop cannot open the controller, it stops with a diagnostic rather than silently launching a duplicate node. It waits for Joy and teleop processes after starting them.
 

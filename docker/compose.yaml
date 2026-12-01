@@ -12,11 +12,15 @@ services:
       ROS_DOMAIN_ID: ${ROS_DOMAIN_ID:-0}
       RMW_IMPLEMENTATION: rmw_fastrtps_cpp
       ROVER_CONFIG_DIR: /opt/rover/config
-      FASTRTPS_DEFAULT_PROFILES_FILE: /etc/rover/fastdds.xml
+      ROVER_DDS_PEER_IP: ${ROVER_DDS_PEER_IP:-172.24.128.1}
+      ROVER_DDS_LOCAL_IP: ${ROVER_DDS_LOCAL_IP:-172.24.139.60}
+      FASTRTPS_DEFAULT_PROFILES_FILE: /tmp/fastdds.xml
+      FASTDDS_DEFAULT_PROFILES_FILE: /tmp/fastdds.xml
     volumes:
-      - ../docker/fastdds.xml:/etc/rover/fastdds.xml:ro
       - ../ros2/cometbot_ws:/workspace
       - ../config:/opt/rover/config:ro
+      - ../scripts/linux:/opt/rover/scripts:ro
+      - ../docker/fastdds.xml:/etc/rover/fastdds.xml:ro
       - /dev/input:/dev/input:ro
     device_cgroup_rules:
       - "c 13:* r"
@@ -24,4 +28,4 @@ services:
       - ${INPUT_GID:-995}
     stdin_open: true
     tty: true
-    command: ["bash", "-lc", "source /opt/ros/humble/setup.bash && cd /workspace && colcon build --symlink-install && source install/setup.bash && exec tail -f /dev/null"]
+    command: ["bash", "-lc", "python3 -c \"import os,pathlib; p=pathlib.Path('/etc/rover/fastdds.xml'); o=pathlib.Path('/tmp/fastdds.xml'); s=p.read_text(); s=s.replace(chr(36)+'{ROVER_DDS_PEER_IP}', os.environ['ROVER_DDS_PEER_IP']).replace(chr(36)+'{ROVER_DDS_LOCAL_IP}', os.environ['ROVER_DDS_LOCAL_IP']); o.write_text(s)\" && rm -f /tmp/rover_colcon_ready && source /opt/ros/humble/setup.bash && cd /workspace && colcon build --symlink-install && source install/setup.bash && touch /tmp/rover_colcon_ready && exec tail -f /dev/null"]

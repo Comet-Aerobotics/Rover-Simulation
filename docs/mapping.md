@@ -1,0 +1,180 @@
+# Visual SLAM, navigation, and terrain evaluation
+
+This workflow uses the only tracked scene, `scenes/CAMERASYNCSSMOETIMES.usd`.
+Isaac Sim publishes simulated sensors and accepts `/cmd_vel`; ROS 2 Humble in
+`aiaa_rover_dev` integrates wheel encoder odometry and runs RTAB-Map mapping
+and Nav2.
+The OAK stream is RGB plus renderer-derived depth from one view. It is an
+idealized RGB-D sensor, not a simulated stereo-depth processor.
+
+## Topic and frame contract
+
+| Topic or frame | Publisher | Consumer or purpose |
+| --- | --- | --- |
+| `/clock` | Isaac `ClockGraph` | Simulation time for ROS nodes |
+| `/oak/rgb/image_raw`, `/oak/rgb/camera_info` | Isaac `/ActionGraph` | RTAB-Map RGB-D synchronization |
+| `/oak/depth`, `/oak/depth/camera_info` | Isaac `/ActionGraph` | RTAB-Map depth and `depth_image_proc` |
+| `/rtabmap/rgbd_image` | `rtabmap_sync/rgbd_sync` | RTAB-Map visual odometry and SLAM |
+| `/oak/points` (optional) | `pointcloud.launch.py` | Depth point cloud from `depth_image_proc` |
+| `/joint_states` | Isaac `JointStateGraph` attached by the scene launch hook | Wheel encoder positions and speeds |
+| `base_link → oak_d_optical_frame` | Mapping launch static TF | Camera extrinsics derived from the canonical USD mount |
+| `/odom`, `odom → base_link` | `wheel_odometry` integrates `/joint_states` | RTAB-Map and Nav2 odometry input |
+| `/sim/ground_truth/odom` | Isaac `TFGraph` in mapping mode | Evaluation only; pose-derived, not wheel-encoder odometry |
+| `/map`, `map → odom` | RTAB-Map SLAM | Nav2 global costmap and TF |
+| `/rtabmap/cloud_map` | RTAB-Map SLAM | Reconstructed point-cloud export |
+| `/scan` | Isaac lidar graph | Nav2 obstacle layers |
+| `/cmd_vel` | Nav2 velocity smoother in mapping mode | Isaac drive graph |
+| `/isaac_test_clock` | Separate Isaac connection-test graph | Diagnostic only; `/clock` remains the simulation clock |
+
+The static `base_link → oak_d_optical_frame` transform is authored in
+`mapping.launch.py` as translation `(0.5, 0, 0.696)` metres and quaternion
+`(0.59966056, -0.59966056, 0.37470951, -0.37470951)` in ROS `x,y,z,w`
+order. These values come from the canonical USD camera mount and must be
+rechecked if that mount changes.
+
+The saved scene explicitly names Isaac's odometry frames `odom` and `base_link`.
+The normal teleop launch leaves Isaac's own `odom → base_link` publisher active
+and publishes its pose-derived odometry on `/odom`. The mapping launcher passes
+`-VisualOdom` to Isaac: the launch hook disables that raw TF publisher and
+moves Isaac's odometry message to `/sim/ground_truth/odom`. The wheel encoder
+node takes over the conventional `/odom` topic and publishes `odom → base_link`,
+which RTAB-Map and Nav2 consume. Do not run the Joy-to-Twist teleop publisher alongside
+Nav2: both would publish `/cmd_vel`. The mapping starter checks for an active
+teleop process in this project's container. Do not save the mode-specific
+in-memory TF edits over the canonical USD from Isaac's GUI.
+
+The launch hook also creates `/joint_states` from Isaac's articulation encoder
+state. `wheel_odometry` integrates mean left/right wheel angular speeds using
+the configured 0.098 m wheel radius and 0.3755 m track width. Its odometry is
+dead reckoning and will accumulate slip and integration error; RTAB-Map uses
+visual loop closure to correct the map trajectory. Isaac's pose-derived odometry
+remains separately available as `/sim/ground_truth/odom` during evaluation.
+
+## Start a mapping run
+
+From PowerShell in the repository root, with Isaac Sim closed:
+
+```powershell
+.\scripts\windows\start_mapping.ps1
+```
+
+The script rebuilds/starts the ROS image without a joystick requirement, opens
+the canonical scene with visual-odometry TF ownership, and starts the mapping
+and navigation launches in the container. Use `-NoNav2` to run SLAM alone.
+Add `-Headless` for an auto-playing headless runtime check; the normal GUI
+launch waits for **Play**. In SLAM-only mode, add one deliberate `/cmd_vel`
+source if you need motion. Logs are at `/tmp/aiaa_rover_mapping.log` and
+`/tmp/aiaa_rover_navigation.log` inside `aiaa_rover_dev`. The RTAB-Map database
+is `/workspace/work/rtabmap.db`, which persists in the mounted ROS workspace.
+An already-running Kit process cannot inherit the mapping mode; close it first.
+
+Check the live contract in a ROS-sourced shell inside the container:
+
+```bash
+ros2 topic info /clock
+ros2 topic info /oak/depth
+ros2 topic info /oak/depth/camera_info
+ros2 topic info /odom
+ros2 topic info /sim/ground_truth/odom
+ros2 topic info /map
+ros2 topic info /rtabmap/cloud_map
+ros2 run tf2_ros tf2_echo map odom
+ros2 run tf2_ros tf2_echo odom base_link
+ros2 run tf2_ros tf2_echo base_link oak_d_optical_frame
+```
+
+`ros2 topic info` checks publishers; inspect messages, timestamps, and actual
+TF continuity before sending navigation goals. The standalone
+`python3 /opt/rover/scripts/check_camera_sync.py` compares `/oak/depth` with
+`/oak/depth/camera_info` using exact header stamps. The 10 Hz camera setting is
+a simulation-time target; the measured headless Windows/WSL run delivered depth
+at 0.33 Hz over a 15-second window with 4/5 messages exactly paired. Despite
+the low cadence, RTAB-Map generated a live occupancy grid and colored cloud.
+Low-texture sand and timing may challenge visual odometry.
+
+## Run W1 → W2 → W3
+
+The current `config/waypoints.yaml` contains the project W1–W3 survey poses.
+They fell on free cells and Nav2 produced a 63-pose plan ending exactly at W3
+in a live canonical-scene run. The full `BasicNavigator.goThroughPoses` run
+completed successfully. Nav2 logged slow planner/controller loops and several
+progress-checker recoveries while moving; inspect a fresh map and costs before
+reusing the same route after scene, camera, or navigation-parameter changes.
+Preview and execute from the ROS container:
+
+```bash
+ros2 run cometbot_control fixed_trajectory --dry-run
+ros2 run cometbot_control fixed_trajectory
+```
+
+The runner uses `BasicNavigator.goThroughPoses`. Nav2 plans paths between the
+poses; these waypoints do not force an exact driven trace. It requires exactly
+three finite poses named W1, W2, and W3 in the `map` frame.
+
+## Export and compare terrain
+
+Export the composed 1 cm terrain mesh from the canonical USD on Windows. The
+output is in USD world coordinates and excludes rocks, walls, and rover:
+
+```powershell
+py -m pip install -e ".[evaluation]"
+py evaluation/export_ground_truth.py --output work/ground_truth.ply
+```
+
+While mapping is active, capture a reconstructed point cloud in the mounted
+ROS workspace:
+
+```bash
+ros2 run cometbot_control save_cloud --output /workspace/work/reconstructed_cloud.ply
+```
+
+The exporter preserves per-point RGB from RTAB-Map's `cloud_map` when present.
+
+For a polygon mesh, stop mapping/navigation from PowerShell and wait for the
+database to close, then run the RTAB-Map export tool in the container:
+
+```powershell
+.\scripts\windows\stop_mapping.ps1
+```
+
+```bash
+bash /opt/rover/scripts/export_rtabmap_mesh.sh /workspace/work/rtabmap.db /workspace/work
+```
+
+This writes `reconstructed.ply` as a mesh. The live `cloud_map` export and
+database mesh export are distinct outputs. The database mesh may include
+obstacles and room surfaces; the comparison script filters for terrain overlap.
+
+The ground truth uses the USD `world` frame, while RTAB-Map outputs `map`.
+Measure or record a rigid `scene_from_map` transform before computing errors.
+Supply a JSON file with a standard column-vector 4 × 4 `matrix`, for example:
+
+```json
+{"matrix": [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]]}
+```
+
+The identity example is valid only if the frames have been independently
+aligned. Run:
+
+```powershell
+py evaluation/compare_clouds.py --ground-truth work/ground_truth.ply --reconstructed ros2/cometbot_ws/work/reconstructed_cloud.ply --scene-from-map work/scene_from_map.json --output-dir work/metrics
+```
+
+The result contains mean symmetric nearest-neighbor Chamfer distance over the
+observed terrain, elevation RMSE, elevation bias, accepted/rejected point
+counts, and an elevation-error PNG. Report the transform and filter thresholds
+with each metric. If both PLY files contain per-vertex RGB values, the script
+also reports mean absolute and RMS RGB error and writes `color_error.png`.
+The current ground-truth mesh has no calibrated per-vertex color, so color
+scoring is skipped until a calibrated colored reference is supplied. For a sand run, capture a
+terrain snapshot at the same simulation time as the reconstruction; the
+canonical mesh is only the undeformed baseline.
+
+## Validation status
+
+The canonical-scene headless run verified `/clock`, `/joint_states`, wheel
+encoder `/odom`, `odom → base_link`, camera inputs, `/map`, and `/rtabmap/cloud_map`.
+Nav2 activated and completed W1→W2→W3. A 2,034-point colored cloud was exported
+in the `map` frame. The ground-truth terrain PLY has no calibrated RGB, so color
+error is implemented conditionally but was not scored. The sustained camera
+cadence and GUI acceptance remain open; see [known issues](known-issues.md).

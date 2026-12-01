@@ -14,7 +14,9 @@ def generate_launch_description():
             parameters=[{"use_sim_time": True}],
             remappings=[
                 ("image_rect", "/oak/depth"),
-                ("/camera_info", "/oak/camera_info"),
+                # This node resolves the nonstandard /oak/depth base to /camera_info.
+                # Map that resolved name to the simulator's nested CameraInfo topic.
+                ("/camera_info", "/oak/depth/camera_info"),
                 ("points", "/oak/points"),
             ],
         ),

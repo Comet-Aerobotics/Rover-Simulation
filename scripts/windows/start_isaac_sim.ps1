@@ -6,6 +6,10 @@ param(
     [switch]$CpuPhysics,
     [switch]$GpuPhysics,
     [switch]$NoOak,
+    [switch]$VisualOdom,
+    [switch]$Headless,
+    [switch]$Mcp,
+    [string]$McpRoot,
     [ValidateSet('jazzy', 'humble')]
     [string]$RosDistro = 'humble'
 )
@@ -23,6 +27,9 @@ if (Test-Path -LiteralPath $envFile) {
 }
 if ($CpuPhysics -and $GpuPhysics) {
     throw 'Choose either -CpuPhysics or -GpuPhysics, not both.'
+}
+if ($VisualOdom -and ($NoOak -or $env:ROVER_OAK_ENABLED -eq '0')) {
+    throw 'Visual odometry needs OAK RGB and depth; remove -NoOak and set ROVER_OAK_ENABLED=1.'
 }
 if ($env:ROVER_CPU_PHYSICS -and $env:ROVER_CPU_PHYSICS -notin @('0', '1')) {
     throw 'ROVER_CPU_PHYSICS must be 1 (CPU) or 0 (GPU).'
@@ -59,12 +66,15 @@ if ($existing) {
     if ($NoOak -or $env:ROVER_OAK_ENABLED -eq '0') {
         Write-Warning 'The OAK camera mode cannot be changed in an already running Isaac Sim process. Save and relaunch to apply -NoOak.'
     }
+    if ($VisualOdom) {
+        Write-Warning 'Visual odometry TF ownership cannot be changed in an already running Isaac Sim process. Save and relaunch.'
+    }
     return
 }
 
 if (-not $Scene) {
     $Scene = if ($SandDeformation -or $env:ROVER_SAND_DEFORMATION -eq '1') {
-        Join-Path $repo 'scenes\in work\CAMERASYNCSSMOETIMES_55KG_SAND_CANDIDATE.usd'
+        Join-Path $repo 'scenes\CAMERASYNCSSMOETIMES_SAND_CANDIDATE.usd'
     } else {
         & (Join-Path $PSScriptRoot 'select_rover_scene.ps1') -Repo $repo
     }
@@ -74,6 +84,14 @@ if (-not [IO.Path]::IsPathRooted($Scene)) {
 }
 if (-not (Test-Path -LiteralPath $Scene -PathType Leaf)) {
     throw "Scene not found: $Scene"
+}
+if ($SandDeformation -or $env:ROVER_SAND_DEFORMATION -eq '1') {
+    $canonicalScene = Join-Path $repo 'scenes\CAMERASYNCSSMOETIMES.usd'
+    if ((Test-Path -LiteralPath $canonicalScene -PathType Leaf) -and
+            (Get-Item -LiteralPath $Scene).LastWriteTimeUtc -lt
+            (Get-Item -LiteralPath $canonicalScene).LastWriteTimeUtc) {
+        throw 'Sand derivative predates the canonical scene; rebuild it with terrain/build_sand_scene.py --overwrite before launching sand mode.'
+    }
 }
 
 # Prefer the bundled Humble libraries to match the Docker ROS runtime.
@@ -86,11 +104,30 @@ $env:ROS_DISTRO = $RosDistro
 $env:RMW_IMPLEMENTATION = 'rmw_fastrtps_cpp'
 $env:ROS_DOMAIN_ID = if ($env:ROS_DOMAIN_ID) { $env:ROS_DOMAIN_ID } else { '0' }
 $env:isaac_sim_package_path = $IsaacRoot
-Remove-Item Env:FASTRTPS_DEFAULT_PROFILES_FILE -ErrorAction SilentlyContinue
-Remove-Item Env:FASTDDS_DEFAULT_PROFILES_FILE -ErrorAction SilentlyContinue
-if ((($env:PATH -split ';') | Where-Object { $_ -ieq $rosLib }).Count -eq 0) {
-    $env:PATH = "$rosLib;$env:PATH"
+$ddsProfile = Join-Path $repo 'docker\fastdds_udp.xml'
+if (-not (Test-Path -LiteralPath $ddsProfile -PathType Leaf)) {
+    throw "Fast DDS UDP profile not found: $ddsProfile"
 }
+$wslDistro = if ($env:WSL_DISTRO) { $env:WSL_DISTRO } else { 'Ubuntu' }
+$wslAddressOutput = @(& wsl.exe -d $wslDistro -- bash -lc 'hostname -I')
+if ($LASTEXITCODE -ne 0) {
+    throw "Could not query WSL distro '$wslDistro' for the Fast DDS discovery peer address."
+}
+$wslIpv4 = [regex]::Match(($wslAddressOutput -join ' '), '\b(?:\d{1,3}\.){3}\d{1,3}\b').Value
+if (-not $wslIpv4) { throw "WSL distro '$wslDistro' has no IPv4 address for Fast DDS discovery." }
+$wslRouteOutput = @(& wsl.exe -d $wslDistro -- ip -4 route show default)
+if ($LASTEXITCODE -ne 0) { throw "Could not query the WSL default route for Fast DDS interface selection." }
+$wslGatewayIp = [regex]::Match(($wslRouteOutput -join ' '), '\bdefault via ((?:\d{1,3}\.){3}\d{1,3})\b').Groups[1].Value
+if (-not $wslGatewayIp) { throw "WSL distro '$wslDistro' has no default-route IPv4 address." }
+$env:ROVER_DDS_PEER_IP = $wslIpv4
+$env:ROVER_DDS_LOCAL_IP = $wslGatewayIp
+$resolvedDdsProfile = Join-Path $env:TEMP "aiaa_rover_fastdds_$PID.xml"
+$ddsProfileText = [IO.File]::ReadAllText($ddsProfile).Replace('${ROVER_DDS_PEER_IP}', $wslIpv4).Replace('${ROVER_DDS_LOCAL_IP}', $wslGatewayIp)
+[IO.File]::WriteAllText($resolvedDdsProfile, $ddsProfileText, [Text.UTF8Encoding]::new($false))
+$env:FASTRTPS_DEFAULT_PROFILES_FILE = $resolvedDdsProfile
+$env:FASTDDS_DEFAULT_PROFILES_FILE = $resolvedDdsProfile
+$pathEntries = @($env:PATH -split ';' | Where-Object { $_ -and $_ -ine $rosLib })
+$env:PATH = ($pathEntries + $rosLib) -join ';'
 
 $repoAlias = Join-Path $IsaacRoot '_aiaa_rover_simulation_repo'
 if (Test-Path -LiteralPath $repoAlias) {
@@ -125,7 +162,10 @@ if (-not [double]::TryParse($oakTickRate, [Globalization.NumberStyles]::Float,
 $env:AIAA_ROVER_OAK_TICK_RATE_HZ = $oakTickRate
 $oakEnabled = -not ($NoOak -or $env:ROVER_OAK_ENABLED -eq '0')
 $env:AIAA_ROVER_OAK_ENABLED = if ($oakEnabled) { '1' } else { '0' }
+$env:AIAA_ROVER_VISUAL_ODOM = if ($VisualOdom) { '1' } else { '0' }
+$env:AIAA_ROVER_HEADLESS = if ($Headless) { '1' } else { '0' }
 Write-Host "Launching Isaac Sim with ROS $RosDistro / Fast DDS / domain $env:ROS_DOMAIN_ID" -ForegroundColor Cyan
+Write-Host "Fast DDS UDP interface: $env:ROVER_DDS_LOCAL_IP; discovery peer: WSL $env:ROVER_DDS_PEER_IP" -ForegroundColor Cyan
 Write-Host "Opening scene: $Scene"
 if ($sandEnabled) {
     Write-Host 'Wheel-driven sand deformation enabled.' -ForegroundColor Cyan
@@ -140,14 +180,82 @@ if (-not $oakEnabled) {
 } elseif ($parsedOakTickRate -gt 0) {
     Write-Host "OAK camera tick rate: $oakTickRate Hz." -ForegroundColor Cyan
 }
+if ($VisualOdom) {
+    Write-Host 'RTAB-Map will own odom -> base_link; Isaac odometry moves to /sim/ground_truth/odom.' -ForegroundColor Cyan
+}
+$kitArgs = @($appKit)
+if ($Headless) {
+    $kitArgs += '--no-window'
+    Write-Host 'Headless mode (--no-window) enabled; timeline will auto-play.' -ForegroundColor Cyan
+}
+$kitArgs += @('--exec', "`"$openSceneScript`"")
+$mcpEnabled = $Mcp -or $env:ROVER_MCP_ENABLED -eq '1'
+if ($mcpEnabled) {
+    if (-not $McpRoot) {
+        $McpRoot = if ($env:ISAAC_MCP_ROOT) {
+            $env:ISAAC_MCP_ROOT
+        } else {
+            Join-Path (Split-Path $repo -Parent) 'isaacsim-mcp-server'
+        }
+    }
+    $mcpExtDir = Join-Path $McpRoot 'isaac.sim.mcp_extension'
+    if (-not (Test-Path -LiteralPath (Join-Path $mcpExtDir 'config\extension.toml'))) {
+        throw "Isaac Sim MCP extension not found under '$McpRoot'. Set ISAAC_MCP_ROOT or pass -McpRoot."
+    }
+    # Isolate isaac.sim.mcp_extension in a dedicated folder so Kit does not scan
+    # .venv, .git, scripts, etc. as extension directories.
+    $mcpExtParent = Join-Path $IsaacRoot '_aiaa_mcp_exts'
+    if (-not (Test-Path -LiteralPath $mcpExtParent)) {
+        New-Item -ItemType Directory -Path $mcpExtParent | Out-Null
+    }
+    $mcpExtAlias = Join-Path $mcpExtParent 'isaac.sim.mcp_extension'
+    if (Test-Path -LiteralPath $mcpExtAlias) {
+        $mcpAliasItem = Get-Item -LiteralPath $mcpExtAlias
+        $resolvedMcpAlias = if ($mcpAliasItem.LinkType -eq 'Junction' -and $mcpAliasItem.Target) {
+            [IO.Path]::GetFullPath([string]$mcpAliasItem.Target).TrimEnd('\')
+        } else { '' }
+        if (-not $resolvedMcpAlias.Equals([IO.Path]::GetFullPath($mcpExtDir).TrimEnd('\'), [StringComparison]::OrdinalIgnoreCase)) {
+            Remove-Item -LiteralPath $mcpExtAlias -Force
+            New-Item -ItemType Junction -Path $mcpExtAlias -Target $mcpExtDir | Out-Null
+        }
+    } else {
+        New-Item -ItemType Junction -Path $mcpExtAlias -Target $mcpExtDir | Out-Null
+    }
+    $kitArgs += @('--ext-folder', "`"$mcpExtParent`"", '--enable', 'isaac.sim.mcp_extension')
+    Write-Host "Isaac Sim MCP extension enabled from: $mcpExtDir" -ForegroundColor Cyan
+
+    $mcpHttpListening = Get-NetTCPConnection -LocalPort 8000 -State Listen -ErrorAction SilentlyContinue
+    if ($mcpHttpListening) {
+        Write-Host 'Isaac Sim MCP HTTP server is already listening on port 8000.' -ForegroundColor Cyan
+    } else {
+        $mcpExe = Join-Path $McpRoot '.venv\Scripts\isaacsim-mcp-server.exe'
+        $mcpPy = Join-Path $McpRoot '.venv\Scripts\python.exe'
+        $mcpServerPy = Join-Path $McpRoot 'isaac_mcp\server.py'
+        if (Test-Path -LiteralPath $mcpExe) {
+            Start-Process -FilePath $mcpExe -WorkingDirectory $McpRoot -WindowStyle Minimized
+            Write-Host "Started Isaac Sim MCP HTTP server (http://127.0.0.1:8000/mcp) from: $mcpExe" -ForegroundColor Cyan
+        } elseif ((Test-Path -LiteralPath $mcpPy) -and (Test-Path -LiteralPath $mcpServerPy)) {
+            Start-Process -FilePath $mcpPy -ArgumentList @('-m', 'isaac_mcp.server') -WorkingDirectory $McpRoot -WindowStyle Minimized
+            Write-Host "Started Isaac Sim MCP HTTP server (http://127.0.0.1:8000/mcp) via: $mcpPy -m isaac_mcp.server" -ForegroundColor Cyan
+        } else {
+            Write-Warning "Isaac Sim MCP HTTP server not found under '$McpRoot\.venv\Scripts'. Start it manually so http://127.0.0.1:8000/mcp is available."
+        }
+    }
+}
 try {
     # Kit's --exec file parser splits paths at spaces even when quoted. The
     # no-space junction keeps the project itself in its original location.
-    Start-Process -FilePath $kitExe -ArgumentList @($appKit, '--exec', "`"$openSceneScript`"") -WorkingDirectory $IsaacRoot
+    Start-Process -FilePath $kitExe -ArgumentList $kitArgs -WorkingDirectory $IsaacRoot
 } finally {
     Remove-Item Env:AIAA_ROVER_SCENE -ErrorAction SilentlyContinue
     Remove-Item Env:AIAA_ROVER_SAND_DEFORMATION -ErrorAction SilentlyContinue
     Remove-Item Env:AIAA_ROVER_CPU_PHYSICS -ErrorAction SilentlyContinue
     Remove-Item Env:AIAA_ROVER_OAK_TICK_RATE_HZ -ErrorAction SilentlyContinue
     Remove-Item Env:AIAA_ROVER_OAK_ENABLED -ErrorAction SilentlyContinue
+    Remove-Item Env:AIAA_ROVER_VISUAL_ODOM -ErrorAction SilentlyContinue
+    Remove-Item Env:AIAA_ROVER_HEADLESS -ErrorAction SilentlyContinue
+    Remove-Item Env:ROVER_DDS_PEER_IP -ErrorAction SilentlyContinue
+    Remove-Item Env:ROVER_DDS_LOCAL_IP -ErrorAction SilentlyContinue
+    Remove-Item Env:FASTRTPS_DEFAULT_PROFILES_FILE -ErrorAction SilentlyContinue
+    Remove-Item Env:FASTDDS_DEFAULT_PROFILES_FILE -ErrorAction SilentlyContinue
 }

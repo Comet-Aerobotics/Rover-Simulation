@@ -34,7 +34,7 @@ The YAML files record project settings and parity targets; some geometry and lim
 
 | Boundary | Practical consequence |
 | --- | --- |
-| Canonical versus 55 kg candidate | A controller test in the candidate does not prove canonical mass or handling; use the scene name in reports. |
+| Historical candidate versus current scene | A controller test in the removed 55 kg candidate does not prove canonical mass or handling; record the scene and revision in reports. |
 | Visible mesh versus collision | A surface can render without supporting a wheel. Visibility and collision are separate USD properties. |
 | ROS topic versus end-to-end behavior | A publisher proves that a node exists; verify subscribers, a nonzero command, and rover motion separately. |
 | Saved USD versus open Kit stage | Isaac may migrate nodes or hold unsaved edits in memory. Inspect or save intentionally before rebuilding or reopening. |

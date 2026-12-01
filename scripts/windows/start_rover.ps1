@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([ValidateSet('Diagnostics','Start')][string]$Mode='Diagnostics',[switch]$SandDeformation,[switch]$CpuPhysics,[switch]$GpuPhysics,[switch]$NoOak)
+param([ValidateSet('Diagnostics','Start')][string]$Mode='Diagnostics',[switch]$SandDeformation,[switch]$CpuPhysics,[switch]$GpuPhysics,[switch]$NoOak,[switch]$Mcp)
 $ErrorActionPreference='Stop'
 $repo=(Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 if(Test-Path (Join-Path $repo '.env')) {
@@ -282,7 +282,14 @@ if($targetState -ne 'running' -or -not $containerHasJoystick){
   $recreate=if($targetState -eq 'running'){' --force-recreate'}else{''}
   $firstDeviceId=$selectedJoysticks[0].Id
   $secondDeviceId=if($selectedJoysticks.Count -gt 1){$selectedJoysticks[1].Id}else{$firstDeviceId}
-  Invoke-WslBash "cd '$linuxRepo' && ROVER_JOY_DEVICE_ID=$firstDeviceId ROVER_JOY_DEVICE_ID_2=$secondDeviceId docker compose -f docker/compose.yaml up -d --build$recreate"
+  $ddsRoute=@(& wsl.exe -d $distro -- ip -4 route show default)
+  $ddsHostIp=[regex]::Match(($ddsRoute -join ' '),'\bdefault via ((?:\d{1,3}\.){3}\d{1,3})\b').Groups[1].Value
+  if($LASTEXITCODE -ne 0 -or -not $ddsHostIp){throw 'Could not determine the Windows host gateway from the WSL default route for Fast DDS unicast discovery.'}
+  $ddsWslAddresses=@(& wsl.exe -d $distro -- hostname -I)
+  if($LASTEXITCODE -ne 0){throw 'Could not determine the WSL IPv4 address for Fast DDS interface selection.'}
+  $ddsWslIp=[regex]::Match(($ddsWslAddresses -join ' '),'\b(?:\d{1,3}\.){3}\d{1,3}\b').Value
+  if(-not $ddsWslIp){throw 'WSL has no IPv4 address for Fast DDS interface selection.'}
+  Invoke-WslBash "cd '$linuxRepo' && ROVER_DDS_PEER_IP=$ddsHostIp ROVER_DDS_LOCAL_IP=$ddsWslIp ROVER_JOY_DEVICE_ID=$firstDeviceId ROVER_JOY_DEVICE_ID_2=$secondDeviceId docker compose -f docker/compose.yaml up -d --build$recreate"
   if($LASTEXITCODE -ne 0){throw 'Compose build/start failed on the WSL Docker engine.'}
 }
 Invoke-WslBash $inputProbe 2>$null
@@ -322,9 +329,9 @@ if(-not $healthy){throw 'ROS launch did not expose both expected nodes within 60
 & wsl.exe -d $distro --exec docker exec $container bash -lc 'source /opt/ros/humble/setup.bash && source /workspace/install/setup.bash && ros2 topic info /joy && ros2 topic info /cmd_vel'
 $isaacLauncher=Join-Path $PSScriptRoot 'start_isaac_sim.ps1'
 if ($SandDeformation -or $env:ROVER_SAND_DEFORMATION -eq '1') {
-  & $isaacLauncher -RosDistro 'humble' -SandDeformation -CpuPhysics:$CpuPhysics -GpuPhysics:$GpuPhysics -NoOak:$NoOak
+  & $isaacLauncher -RosDistro 'humble' -SandDeformation -CpuPhysics:$CpuPhysics -GpuPhysics:$GpuPhysics -NoOak:$NoOak -Mcp:$Mcp
 } else {
-  & $isaacLauncher -RosDistro 'humble' -CpuPhysics:$CpuPhysics -GpuPhysics:$GpuPhysics -NoOak:$NoOak
+  & $isaacLauncher -RosDistro 'humble' -CpuPhysics:$CpuPhysics -GpuPhysics:$GpuPhysics -NoOak:$NoOak -Mcp:$Mcp
 }
 Write-Host 'Startup commands issued. Confirm ROS Bridge and end-to-end command delivery in Isaac Sim.'
 Write-Host 'Open the selected scene and press Play; the rover Action Graph is driven by simulation playback.'

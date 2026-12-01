@@ -42,8 +42,8 @@ Open another terminal and verify synthetic sensor publication:
 # Check Lidar scan rate (Expected: ~20 Hz)
 ros2 topic hz /scan
 
-# Check RGB camera stream rate (Expected: ~20 Hz)
-ros2 topic hz /oak_d/rgb/image_raw
+# Check RGB camera stream rate (10 Hz simulation target)
+ros2 topic hz /oak/rgb/image_raw
 ```
 
 ---
@@ -51,9 +51,9 @@ ros2 topic hz /oak_d/rgb/image_raw
 ## 3. Hands-On Experiment ("Try It Yourself")
 
 ### Experiment: Diagnosing Camera / Point Cloud Desynchronization
-* **Context**: When running ROS 2 pointcloud generation nodes (e.g. `PointCloudXyzNode`), you may observe this warning:
+* **Context**: An earlier `PointCloudXyzNode` session produced this warning on the former `/oak/*` topics:
   ```text
-  [WARN] [PointCloudXyzNode]: [image_transport] Topics '/oak_d/depth' and '/camera_info' do not appear to be synchronized.
+  [WARN] [PointCloudXyzNode]: [image_transport] Topics '/oak/depth' and '/camera_info' do not appear to be synchronized.
       Image messages received: 0
       CameraInfo messages received: 24
       Synchronized pairs: 0
@@ -63,12 +63,12 @@ ros2 topic hz /oak_d/rgb/image_raw
      ```bash
      ros2 topic list | grep camera_info
      ```
-  2. Notice that the Action Graph publishes to `/oak_d/camera_info` and `/oak_d/rgb/camera_info`, while the downstream node was listening for `/camera_info`.
+  2. The old consumer listened for `/camera_info` while the old graph published `/oak/depth/camera_info`. The current working tree instead uses `/oak/depth/camera_info` for depth.
 * **Fix**: Launch the configured point-cloud node, or remap both subscriptions explicitly:
   ```bash
   ros2 launch cometbot_control pointcloud.launch.py
   # Equivalent direct command:
-  ros2 run depth_image_proc point_cloud_xyz_node --ros-args -r image_rect:=/oak_d/depth -r /camera_info:=/oak_d/camera_info
+  ros2 run depth_image_proc point_cloud_xyz_node --ros-args -r image_rect:=/oak/depth -r /camera_info:=/oak/depth/camera_info -r points:=/oak/points
   ```
 * **Verify**: Run `python3 scripts/linux/check_camera_sync.py` from the repository root in a ROS-sourced Humble shell. It measures real depth and CameraInfo messages and exact header-stamp pairs. The agentic harness defaults to mock data and is not a live camera test.
 

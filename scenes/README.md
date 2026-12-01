@@ -1,11 +1,23 @@
-# USD scene variants
+# USD scenes
 
-The saved USD stage determines actual prim transforms, collision APIs, masses, sensors, lights, and Action Graphs. Select a variant deliberately and record its name with every test result. The [architecture guide](../docs/architecture.md) explains process ownership.
+`CAMERASYNCSSMOETIMES.usd` is the only tracked scene and the current source of
+truth for the rover, OAK camera, LunaLab terrain, lidar, and Action Graphs. The
+Windows scene picker selects it automatically even when generated derivatives
+are present. Record its revision and launch mode with every test result.
 
-| Stage | Status | Difference and use |
-| --- | --- | --- |
-| `CAMERASYNCSSMOETIMES.usd` | Tracked canonical scene; available in the numbered launcher list | Local VLP-16 Jackal, corrected DEM orientation, seven placed-rock colliders, static ground |
-| `in work/CAMERASYNCSSMOETIMES_55KG_CANDIDATE.usd` | Tracked working candidate; may have local modifications | Explicit roughly 55 kg rover mass for settling/handling comparison; user-confirmed controller motion applies here |
-| `in work/CAMERASYNCSSMOETIMES_55KG_SAND_CANDIDATE.usd` | Generated, Git-ignored candidate | Visible/colliding terrain tiles and opt-in live rut runtime; rebuild with `terrain/build_sand_scene.py` |
+The canonical root composes [`rover_rgb_material.usda`](rover_rgb_material.usda)
+to bind the terrain to a project-local diffuse material. Keep this sublayer
+alongside the scene so the ground appearance does not depend on missing texture
+files.
 
-The sand builder requires its output beside the 55 kg source because USD asset references are relative. Do not overwrite the working 55 kg candidate to make sand. Sand edits are in the open stage during Play; save the generated candidate if ruts should persist. An already-running Kit process will not switch stages when the launcher is called again. See [launch](../docs/setup/launch.md) and [terrain](../docs/terrain.md).
+`terrain/build_sand_scene.py` can generate the Git-ignored
+`CAMERASYNCSSMOETIMES_SAND_CANDIDATE.usd` beside the source for optional rut
+experiments. The generated file is a derivative, not a second maintained
+scene. Its camera topics and graphs come from the canonical source at build
+time. Rebuild it after canonical USD changes if sand mode needs those changes.
+The sand launcher rejects a derivative older than the canonical scene.
+
+The older 55 kg scene used by historical performance and controller probes is
+no longer in this directory. Its results do not establish the current scene's
+mass, handling, or sensor performance. See [launch](../docs/setup/launch.md),
+[terrain](../docs/terrain.md), and [mapping](../docs/mapping.md).

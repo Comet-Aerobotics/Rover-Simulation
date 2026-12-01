@@ -353,7 +353,8 @@ class SandRuntime:
                 self.modified_tiles.add(path)
         if record_rut:
             self.changed_tiles += count
-        if record_rut and self.changed_tiles % 20 < count:
+        if record_rut and count and (
+                self.changed_tiles == count or self.changed_tiles % 20 < count):
             print(f"AIAA_SAND_RUT tiles_rebuilt={self.changed_tiles} ",
                   f"max_depth_m={float(np.max(self.field.baseline - self.field.height)):.4f}", flush=True)
 

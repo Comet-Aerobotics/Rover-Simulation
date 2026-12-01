@@ -8,6 +8,8 @@ Windows launch orchestration for Isaac Sim and WSL/Docker, including diagnostics
 - select_rover_scene.ps1
 - start_rover_all.ps1
 - start_rover.ps1
+- start_mapping.ps1
+- stop_mapping.ps1
 - stop_rover.ps1
 
 ## Simulation relevance
@@ -15,7 +17,7 @@ These helpers make startup and diagnostics repeatable across the Windows host an
 
 ## Controller selection
 
-On Start, the Isaac launcher lists `.usd`, `.usda`, and `.usdc` files found under `scenes/` and its subfolders. Enter a scene number to launch it. An explicit `-Scene` or `-SandDeformation` skips the scene list.
+On Start, the Isaac launcher selects the canonical USD automatically, even if generated derivatives are present. Use `-Scene` for another file or `-SandDeformation` for the generated sand derivative. `start_mapping.ps1` always uses the canonical scene and does not start Joy teleop.
 
 `start_rover.ps1 -Mode Start` lists joystick devices visible in WSL. It selects the only detected controller automatically, or prompts for a numbered selection when several are connected. Choose one device to use one gamepad, or enter two device numbers (for example, `1,2`) to combine a split-controller pair: the first device vertical axis drives forward/reverse and the second device horizontal axis steers. The selected input device(s) are used by `joy_node` and the teleop node.
 

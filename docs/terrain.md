@@ -46,7 +46,7 @@ For a flat or smooth mobility experiment, create a separate candidate scene. The
 | `terrain/build_scene_candidate.py` | Canonical USD and source DEM | Separate corrected USD beside source | Rebuild DEM heights and seven placed-rock colliders for review; refuses an existing output |
 | `terrain/validate.py` | Saved normal USD | Read-only audit | Check DEM orientation, topology, terrain collider, rocks, inactive obstruction prim |
 | `terrain/repair.py` | Existing USD | Separate USD only with `--apply` | Narrow static terrain collider repair; does not modify source or create missing APIs |
-| `terrain/build_sand_scene.py` | 55 kg candidate, optionally NPZ | Separate sand USD in same folder | Build visible/colliding tiles; `--overwrite` is explicit |
+| `terrain/build_sand_scene.py` | Canonical USD, optionally NPZ | Separate sand USD in same folder | Build visible/colliding tiles; `--overwrite` is explicit |
 | `terrain/validate_sand_scene.py` | Sand USD | Read-only audit | Check tile count, visibility, collider settings, seams, and rut/berm bounds |
 | `isaac/terrain/sand_runtime.py` | Open sand USD, wheel state, `config/terrain.yaml` | In-memory USD tile edits | Live deformation while the sand scene plays |
 
@@ -67,7 +67,7 @@ $isaacPython = 'C:\isaac-sim\_build\windows-x86_64\release\python.bat'
 .\scripts\windows\start_rover_all.ps1 -SandDeformation
 ```
 
-The builder copies the 55 kg candidate and keeps the output beside it so relative USD references still resolve. It does not change the source scene. An already-running Isaac Sim process prevents the launcher from attaching updated sand code; save any unrelated work and close that process before relaunching. Press **Play**, drive, and look for `AIAA_SAND_READY` and `AIAA_SAND_RUT` in the Isaac log. **Pause** keeps the current ruts; **Stop/Reset** restores the sand scene's starting surface by default and prints `AIAA_SAND_RESET`. The runtime also clears ruts from a previously saved sand candidate when it attaches, unless persistence is enabled. Set `persist_deformation_on_reset: true` only when intentionally keeping and saving deformed terrain. Closing and rebuilding with `--overwrite` also restores a clean generated scene; do not overwrite a sand stage whose saved ruts you intend to keep.
+The builder copies the canonical scene and keeps the output beside it so relative USD references still resolve. It does not change the source scene. An already-running Isaac Sim process prevents the launcher from attaching updated sand code; save any unrelated work and close that process before relaunching. Press **Play**, drive, and look for `AIAA_SAND_READY` and `AIAA_SAND_RUT` in the Isaac log. **Pause** keeps the current ruts; **Stop/Reset** restores the sand scene's starting surface by default and prints `AIAA_SAND_RESET`. The runtime also clears ruts from a previously saved sand candidate when it attaches, unless persistence is enabled. Set `persist_deformation_on_reset: true` only when intentionally keeping and saving deformed terrain. Closing and rebuilding with `--overwrite` also restores a clean generated scene; do not overwrite a sand stage whose saved ruts you intend to keep.
 
 ## Sand model parameters
 
