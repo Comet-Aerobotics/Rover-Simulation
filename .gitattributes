@@ -17,5 +17,6 @@
 *.jpeg binary
 *.usdz binary
 legacy/archived_scripts/** binary
+legacy/archived_scripts/README.md text eol=lf diff
 assets/**/LICENSE.txt binary
 *.ies binary

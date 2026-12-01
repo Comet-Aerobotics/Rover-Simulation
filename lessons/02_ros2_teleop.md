@@ -1,16 +1,18 @@
-# Lesson 02: ROS 2 Fast DDS Bridging & Dual-Target Autonomy
+# Lesson 02: ROS 2 Fast DDS Bridging and Simulation Interfaces
 
 ## Overview
-In this lesson, you will learn how the rover's autonomy stack bridges between containerized ROS 2 Humble nodes and Isaac Sim 6.1. You will also understand the hardware abstraction boundary that enables identical software to drive both physical robots and simulations.
+In this lesson, you will learn how ROS 2 Humble in WSL/Docker communicates with Isaac Sim 6.1. The project implements the simulation path described here; physical CAN/micro-ROS motor control is outside this repository, so `/cmd_vel` is not evidence of a tested hardware deployment. See the [topic/frame contract](../docs/interfaces.md) and [ROS guide](../docs/ros2.md) for exact publishers and consumers.
 
 ---
 
 ## 1. Key Concepts
 
 ### The `/cmd_vel` Hardware Boundary
-The autonomy software is written to be target-agnostic. The boundary between simulation and real-world execution is drawn strictly at actuation and sensor topics:
-* **Physical Target**: `/cmd_vel` $\to$ C++ SocketCAN node $\to$ USB CAN-FD Isolator $\to$ REV SPARK MAX motor controllers $\to$ NEO brushless motors.
-* **Simulation Target**: `/cmd_vel` $\to$ Omniverse ROS 2 Bridge $\to$ Action Graph Differential Controller $\to$ PhysX 5 wheel joint drives.
+The project implements this simulated actuation boundary:
+* **Simulation**: one command source (`teleop_publisher` in teleop mode or Nav2 in mapping mode) publishes `/cmd_vel` → Isaac ROS 2 Bridge → `/jackal/ActionGraph` differential controller → four PhysX wheel joints.
+* **Physical target**: a future robot deployment could consume compatible `Twist` and sensor interfaces, but this repository does not include or validate the CAN motor-driver path.
+
+In mapping mode, Isaac's launch hook publishes `/joint_states`; `wheel_odometry.py` integrates wheel velocities into `/odom` and `odom → base_link`. Isaac's pose-derived estimate is retained at `/sim/ground_truth/odom`. RTAB-Map estimates `map → odom`, while Nav2 consumes `/map` and `/scan`.
 
 ### Fast DDS Middleware & Domain Matching
 Isaac Sim and Docker use eProsima Fast DDS (`rmw_fastrtps_cpp`). For nodes to communicate without a central master:
@@ -29,29 +31,38 @@ Launch the stack from PowerShell:
 ```
 In Isaac Sim, press the **Play** button (spacebar) in the left toolbar.
 
-### Step 2: Test Actuation (Keyboard Teleop Fallback)
-Inside the running container or in a new WSL terminal:
+### Step 2: Test Actuation with the Selected Controller
+The launcher starts `joy_node` and `teleop_publisher`; move the selected stick and inspect the resulting command:
 ```bash
-ros2 run teleop_twist_keyboard teleop_twist_keyboard
+ros2 topic echo /joy --once
+ros2 topic echo /cmd_vel --once
 ```
-Use keys `i` (forward), `j` (left), `l` (right), and `,` (reverse) to command `/cmd_vel`. Observe the wheel joints articulating and the rover moving across the terrain mesh.
+Confirm the Isaac timeline is playing and the rover responds. Teleop and Nav2
+must not publish `/cmd_vel` together. The current container does not include
+`teleop_twist_keyboard` as a project-installed fallback.
 
 ### Step 3: Verify Topic Rates
-Open another terminal and verify synthetic sensor publication:
+Open another terminal and verify live sensor publication:
 ```bash
-# Check Lidar scan rate (Expected: ~20 Hz)
+# Check lidar scan rate (10 Hz configured target; measure the delivered rate)
 ros2 topic hz /scan
 
-# Check RGB camera stream rate (10 Hz simulation target)
+# Check RGB camera rate (10 Hz configured target; measured WSL sample was 2.26 Hz)
 ros2 topic hz /oak/rgb/image_raw
 ```
+
+These commands measure wall-clock delivery, which may differ from simulation
+time when Kit is not running at real time. Exact depth/CameraInfo timestamp
+pairing passed for received frames, but 10 Hz end-to-end camera cadence remains
+open. The [camera probe](../scripts/linux/check_camera_sync.py) reports both
+rates and exact pairs.
 
 ---
 
 ## 3. Hands-On Experiment ("Try It Yourself")
 
 ### Experiment: Diagnosing Camera / Point Cloud Desynchronization
-* **Context**: An earlier `PointCloudXyzNode` session produced this warning on the former `/oak/*` topics:
+* **Context**: A historical `PointCloudXyzNode` session produced this warning when it subscribed to the wrong CameraInfo topic and received no depth frames:
   ```text
   [WARN] [PointCloudXyzNode]: [image_transport] Topics '/oak/depth' and '/camera_info' do not appear to be synchronized.
       Image messages received: 0
@@ -64,7 +75,7 @@ ros2 topic hz /oak/rgb/image_raw
      ros2 topic list | grep camera_info
      ```
   2. The old consumer listened for `/camera_info` while the old graph published `/oak/depth/camera_info`. The current working tree instead uses `/oak/depth/camera_info` for depth.
-* **Fix**: Launch the configured point-cloud node, or remap both subscriptions explicitly:
+* **Current contract**: Depth CameraInfo is `/oak/depth/camera_info`, RGB CameraInfo is `/oak/rgb/camera_info`. Launch the configured point-cloud node to consume depth and depth CameraInfo:
   ```bash
   ros2 launch cometbot_control pointcloud.launch.py
   # Equivalent direct command:
@@ -82,8 +93,8 @@ ros2 topic hz /oak/rgb/image_raw
 When simulation physics runs faster or slower than real wall-clock time (or during frame drops), the simulation clock maintains consistent physics time steps. If ROS 2 nodes ignore simulation clock (`use_sim_time:=false`), sensor timestamp buffers and TF transform lookups will fail with extrapolation errors.
 </details>
 
-**Question 2**: Why is the Twist Mux placed before the CAN driver node and the Isaac Sim Bridge rather than having separate planners for simulation and physical hardware?
+**Question 2**: Why should teleop and Nav2 not publish `/cmd_vel` at the same time?
 <details>
 <summary>Answer</summary>
-Placing the abstraction at the Twist Mux guarantees Sim-to-Real parity: the planning, state machine, and safety systems run identical code and undergo identical validation regardless of the deployment target.
+The Isaac differential controller consumes the shared velocity topic, so competing command sources can overwrite one another and make motion hard to diagnose. Use teleop in teleoperation mode or Nav2 in mapping mode. This project has no Twist mux or validated physical motor-driver path.
 </details>

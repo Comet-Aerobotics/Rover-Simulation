@@ -2,6 +2,9 @@
 
 The selected USD owns its OmniGraph nodes. They evaluate during simulation playback, so a paused stage can contain correct-looking wiring without publishing data or moving the rover. `isaac/diagnostics/validate_action_graph.py` checks saved structure; actual output requires a runtime check.
 
+For each graph's ROS topic, purpose, downstream consumer, mode-specific
+ownership, and acceptance evidence, see the [published interface contract](../interfaces.md).
+
 ## Graph inventory
 
 | Graph path | Main nodes / job | Output or risk |

@@ -2,6 +2,10 @@
 
 **Updated:** 2026-11-02 | **Full archive:** `../AIAA-Isaac-Sim-Rover-source-archive/` (sibling to this focused project). Original user source paths were not modified or deleted.
 
+This is a provenance record, not a current runtime contract. For active ROS
+publishers, output artifacts, and acceptance evidence, see [published
+interfaces](interfaces.md) and the current subsystem guides.
+
 | Original source | Preserved location | Intake count/size | Focused-project disposition |
 |---|---|---:|---|
 | `Documents/Aerobotics/Isaac-Sim` | `../AIAA-Isaac-Sim-Rover-source-archive/source_snapshots/Isaac-Sim` | 1,296 regular files / 68,825,680 bytes | Selected ROS teleop, launchers, graph drafts and terrain experiment preserved under `legacy/archived_scripts/`; full repo and CAN/build artifacts are external archive. |

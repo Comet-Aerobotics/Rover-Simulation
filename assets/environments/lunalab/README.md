@@ -9,3 +9,7 @@ This folder holds local USD geometry, MDL materials, maps, rock assets, and `LIC
 | `Textures/` | MDL materials, normal/base-color maps, projector resources | RGB/viewport appearance; unresolved texture paths do not by themselves remove physics contact |
 
 The former invisible obstruction prim `/World/Lab/Lab/CurvedWall/Cube_003` is inactive in the canonical composition. The terrain collider belongs to `/Lunalab/Terrain/terrain_mesh`, outside this room-asset folder. See [environment](../../../docs/environment.md), [terrain](../../../docs/terrain.md), and [source manifest](../../../docs/source-manifest.md).
+
+This folder supplies USD geometry and visual resources to the canonical scene;
+it does not contain ROS publishers. The composed camera/lidar outputs and
+their consumers are listed in the [interface contract](../../../docs/interfaces.md).

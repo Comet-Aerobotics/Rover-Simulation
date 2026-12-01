@@ -15,4 +15,7 @@ Original terrain, graph, camera, Compose, DDS, and startup scripts retained for 
 - start_stack_fixed.original.ps1
 
 ## Simulation relevance
-This folder supports the selected LunaLab/Jackal simulation; the purpose above describes its specific role and ownership boundary.
+These scripts are historical references, not current launch dependencies or
+ROS publishers. Use `scripts/windows/`, `isaac/`, and `terrain/` for active
+implementation. Current topics and producers are listed in [published
+interfaces](../../docs/interfaces.md).

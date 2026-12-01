@@ -2,6 +2,12 @@
 
 The active ground path is `/Lunalab/Terrain/terrain_mesh`. The normal scene renders one height-grid mesh and collides with it as a static triangle mesh. Sand mode uses the same starting heights but replaces the rendered and colliding faces with small tiles that can be rebuilt under the wheels. This distinction matters: the rover can drive on a visible surface only when an appropriate collider also supports it.
 
+Terrain generation and validation scripts write or inspect files, not ROS
+topics. The runtime sand helper changes the surface during Play; Isaac's
+sensor/clock publishers and ROS wheel-odometry outputs remain separate. See
+the [published interface and artifact contract](interfaces.md) for exported
+PLY/metrics outputs and the criteria they do and do not satisfy.
+
 ```text
 source DEM → transpose/crop/pad → 650 × 1000 height samples → USD terrain points/faces
     ├─ normal scene: one visible mesh + one static triangle-mesh collider

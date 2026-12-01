@@ -1,1 +1,7 @@
-Full intake copies and Git histories are preserved outside the focused project at ..\..\..\AIAA-Isaac-Sim-Rover-source-archive\source_snapshots. See ..\..\..\AIAA-Isaac-Sim-Rover-source-archive\README.md. Only the selected original scripts needed for this simulation are copied into legacy/archived_scripts.
+# Legacy source snapshots
+
+Full intake copies and Git histories are preserved in the adjacent
+`AIAA-Isaac-Sim-Rover-source-archive/source_snapshots/`. These snapshots are
+provenance only; they are not the current runtime and publish no current ROS
+topics. The active topic and artifact contract is in
+[docs/interfaces.md](../../docs/interfaces.md).

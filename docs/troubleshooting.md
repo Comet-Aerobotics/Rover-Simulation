@@ -2,6 +2,11 @@
 
 Use the observed scene name and whether **Play** is active when reporting a failure. Check a link in the pipeline before changing physics, firewall, or sensor settings. Diagnostics are read-only unless they attach a USB controller or wake WSL.
 
+For each stream's message type, owner, purpose, source node, and expected
+downstream consumer, see the [published interface contract](interfaces.md).
+Troubleshoot from publisher to payload to consumer; a listed topic alone only
+establishes ROS graph discovery.
+
 | Symptom | First check | Next check |
 | --- | --- | --- |
 | Launcher reports a Bash quote or joystick enumeration error | Use current `scripts/windows/start_rover.ps1`; the PowerShell 5.1 argument fix is in the launcher | Run `-Mode Diagnostics` and confirm `/dev/input/jsN` output |

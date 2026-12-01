@@ -2,6 +2,11 @@
 
 The USD stage composes LunaLab structures, terrain, placed rocks, materials, cameras, and lights around the rover. The environment gives camera and lidar their visible geometry and gives PhysX obstacle colliders. A render mesh and a collider may differ, so an object can be seen without blocking the rover or can block it while hidden.
 
+Environment assets do not publish ROS topics themselves. They contribute
+geometry, collision, and visual appearance to the canonical stage; the camera
+and lidar Action Graphs publish observations of that composed stage. See the
+[sensor interface contract](interfaces.md) for outputs and current evidence.
+
 ## Scene groups
 
 | Group | Saved location or asset | Role |

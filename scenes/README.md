@@ -5,6 +5,11 @@ truth for the rover, OAK camera, LunaLab terrain, lidar, and Action Graphs. The
 Windows scene picker selects it automatically even when generated derivatives
 are present. Record its revision and launch mode with every test result.
 
+The scene authors Isaac-side publishers and the `/cmd_vel` subscriber graph.
+Mapping mode adds `/joint_states` and changes odometry ownership in memory via
+the launcher hook. See the [published interface contract](../docs/interfaces.md)
+for the full ROS topic/frame map and acceptance state.
+
 The canonical root composes [`rover_rgb_material.usda`](rover_rgb_material.usda)
 to bind the terrain to a project-local diffuse material. Keep this sublayer
 alongside the scene so the ground appearance does not depend on missing texture

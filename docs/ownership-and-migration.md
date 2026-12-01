@@ -1,6 +1,6 @@
 # Simulation ownership and migration audit
 
-This table records the original consolidation audit. Its runtime-status column is historical; use the current [inventory](inventory.md), [known issues](known-issues.md), and [architecture](architecture.md) for later controller, sensor, sand, and performance findings.
+This table records the original consolidation audit. Its runtime-status column is historical; use the current [inventory](inventory.md), [known issues](known-issues.md), and [architecture](architecture.md) for later controller, sensor, sand, and performance findings. The [published interface contract](interfaces.md) describes the current outputs and implementation owners.
 
 **Scope:** only the saved Isaac Sim LunaLab/Jackal rover, its terrain and camera, and its Stadia → ROS → Isaac control path. Physical CAN control, generic OmniLRS environments, MCP/LLM services, other robots, and unrelated experiments are excluded from the active project.
 

@@ -1,5 +1,11 @@
 # Remote controllers over Tailscale
 
+This guide configures the controller transport only. It does not publish ROS
+messages by itself: `joy_node` converts the selected `/dev/input/jsN` device
+to `/joy` (or `/joy_left` and `/joy_right`), then `teleop_publisher` converts
+those messages to `/cmd_vel`. See the [interface contract](../interfaces.md)
+for topic types, command ownership, and acceptance evidence.
+
 Use this guide when the rover simulation runs on one Windows computer and the controller is plugged into a different Windows 11 computer. USB/IP forwards the physical USB devices through Tailscale to Ubuntu on the simulation computer, where ROS reads them. Windows on the controller computer does not send gamepad events through Remote Desktop itself.
 
 ## Requirements

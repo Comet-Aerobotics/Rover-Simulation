@@ -9,4 +9,7 @@ Selected original files kept for migration provenance. These are reference mater
 - source_snapshots/
 
 ## Simulation relevance
-This folder supports the selected LunaLab/Jackal simulation; the purpose above describes its specific role and ownership boundary.
+This folder does not participate in the current ROS runtime and publishes no
+current topics. The active implementation and interface ownership are
+documented in [published interfaces](../docs/interfaces.md) and the current
+[file ownership guide](../docs/architecture/ownership.md).

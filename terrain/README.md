@@ -14,6 +14,13 @@ This package owns offline elevation processing, scene-copy builders, validators,
 
 The ground path is `/Lunalab/Terrain/terrain_mesh`. The standard grid is 650 × 1000 at 1 cm spacing; each cell yields two triangles. The normal collider is static with `physics:approximation = none`. Sand mode retains the original points as the baseline but renders and collides through tiles.
 
+Terrain tools do not publish a ROS topic: they create or audit USD/NPZ data.
+During live sand mode, [`isaac/terrain/sand_runtime.py`](../isaac/terrain/sand_runtime.py)
+reads rover wheel/contact state and updates visible/collision tiles in memory;
+sensor and odometry topics continue to come from the Isaac graphs and ROS
+mapping stack. The [interface contract](../docs/interfaces.md) lists the
+exported terrain/evaluation artifacts and their acceptance limits.
+
 From the repository root:
 
 ```powershell

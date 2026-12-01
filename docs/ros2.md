@@ -2,11 +2,19 @@
 
 ROS 2 Humble runs in `aiaa_rover_dev` under WSL/Docker. Isaac Sim runs on Windows with its ROS 2 Bridge. Both sides use Fast DDS (`rmw_fastrtps_cpp`) and normally domain 0. The container has host networking in WSL and bind-mounts `/dev/input`; a Windows USB controller must also appear as `/dev/input/jsN` in WSL and be readable in the container. The launcher passes selected numeric device IDs to the Joy launch. The current working tree also supports an optional two-device layout for a split controller; the previously confirmed drive used a single controller.
 
+See [Published interfaces](interfaces.md) for the authoritative topic/frame
+contract, why each stream exists, its implementation owner, and current
+acceptance evidence. This guide expands the command, odometry, and runtime
+ownership details.
+
 ```text
 controller → joy_node → /joy → teleop_publisher → /cmd_vel
                                              ↓ Fast DDS / ROS 2 Bridge
                                  Isaac drive graph → wheel articulation
 Isaac camera/lidar/pose/clock graphs → image, depth, scan, TF, odometry, clock
+mapping launch hook → /joint_states → wheel_odometry → /odom + odom → base_link
+                                                  ↓
+                     RTAB-Map consumes RGB-D + wheel odom → /map + map → odom → Nav2
 ```
 
 ## Topic and owner map
@@ -27,7 +35,39 @@ Isaac camera/lidar/pose/clock graphs → image, depth, scan, TF, odometry, clock
 | `/map` | `nav_msgs/msg/OccupancyGrid` | RTAB-Map in mapping mode → Nav2 | Occupancy grid content and frame |
 | `/clock` | `rosgraph_msgs/msg/Clock` | Isaac `ClockGraph` | Advances during Play; `/ROS2_Connection_Test` uses `/isaac_test_clock` |
 
-The canonical USD explicitly authors `/odom` and `/clock` on their graph publishers. Mapping mode changes the Isaac odometry topic in memory and disables its raw odom TF so RTAB-Map can own `odom → base_link`. Topic names alone cannot prove message content or synchronized timing. See [mapping](mapping.md), [sensors](sensors.md), and [Action Graphs](isaac/action-graph.md).
+The canonical USD explicitly authors `/odom` and `/clock` on their graph publishers. Mapping mode changes Isaac's odometry topic in memory and disables its raw odom TF so `wheel_odometry` can own `odom → base_link`; RTAB-Map publishes the separate `map → odom` correction. Topic names alone cannot prove message content or synchronized timing. See [mapping](mapping.md), [sensors](sensors.md), and [Action Graphs](isaac/action-graph.md).
+
+### Wheel encoder odometry in mapping mode
+
+The `start_mapping.ps1` scene hook connects the rover articulation to Isaac's
+`JointStateGraph`, which publishes wheel positions and angular velocities on
+`/joint_states`. The ROS node
+[`wheel_odometry.py`](../ros2/cometbot_ws/src/cometbot_control/cometbot_control/wheel_odometry.py)
+integrates the left and right wheel pairs and publishes `/odom` plus
+`odom → base_link`. Its wheel radius is 0.098 m and track width is 0.3755 m.
+In this mode, Isaac's pose-based odometry is moved to
+`/sim/ground_truth/odom` for evaluation. Normal teleoperation mode continues
+to use Isaac's pose-based `/odom` publisher. This ownership split prevents two
+publishers from competing for the same `/odom` topic or TF edge.
+
+To check the live mapping path, inspect the topic types and values while the
+simulation is playing and the rover is moving:
+
+```bash
+ros2 topic info /joint_states
+ros2 topic echo --once /joint_states
+ros2 topic info /odom
+ros2 topic echo --once /odom
+ros2 run tf2_ros tf2_echo odom base_link
+```
+
+Wheel encoder odometry is dead reckoning and can drift from wheel slip. In the
+current launch, RTAB-Map consumes this wheel odometry and uses RGB-D for SLAM
+and `map → odom` correction; a separate `rtabmap_odom/rgbd_odometry` node and
+`/rtabmap/odom` output are not configured. The mapping guide records this gap
+against the visual-odometry requirement and explains how
+`/sim/ground_truth/odom` is retained as a reference. See
+[Visual SLAM, navigation, and terrain evaluation](mapping.md#wheel-encoder-odometry).
 
 To turn the OAK depth stream into a point cloud, use the rover ROS container image, which includes `depth_image_proc`, then run `ros2 launch cometbot_control pointcloud.launch.py` in a ROS-sourced Humble shell. An already-running container keeps its old installed packages until it is updated or recreated. The launch maps `image_rect` to `/oak/depth`, the node's resolved `/camera_info` topic to `/oak/depth/camera_info`, and publishes `/oak/points`. This path produced a 640-column PointCloud2 in a live WSL test. From the repository root, run `python3 scripts/linux/check_camera_sync.py` to measure actual depth, CameraInfo, and exact timestamp pairs. Set `--min-depth-hz` to the wall-clock rate required by your application; the default is 1 Hz to detect a stalled stream while the simulation runs slower than real time. The 10 Hz cadence still needs a sustained GUI measurement.
 

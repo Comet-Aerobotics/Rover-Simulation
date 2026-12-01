@@ -13,3 +13,8 @@
 | Script mount | `../scripts/linux:/opt/rover/scripts:ro` | Camera synchronization probe and mesh export helper |
 
 The image installs RTAB-Map, Nav2, and the depth processing tools in addition to teleop. The Windows launcher uses Docker **inside WSL**; the Windows CLI may select another Docker context. `cometbot_dev` is a separate legacy container and must not run duplicate command publishers on the same domain. See [WSL/Docker setup](../docs/setup/wsl-docker.md), [ROS flow](../docs/ros2.md), [mapping](../docs/mapping.md), and [launch](../docs/setup/launch.md).
+
+The container provides ROS publishers/consumers; Isaac remains the source of
+simulated sensor, clock, and drive-graph messages. The [interface contract](../docs/interfaces.md)
+maps each topic to its publisher, consumer, purpose, implementation, and
+acceptance evidence.

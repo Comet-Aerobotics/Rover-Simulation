@@ -2,6 +2,8 @@
 
 This record captures the repeatable simulation-side checks run against the measured 55 kg rover configuration. Isaac Sim ran on Windows; ROS 2 Humble tools ran in the WSL Docker container. Physical soil properties, physical controller identities, and GUI/operator acceptance are called out separately below.
 
+This is a dated evidence snapshot, not the interface definition. See [published interfaces](interfaces.md) for the current publisher/consumer contract, implementation paths, and acceptance criteria; use this record for measurements captured on this date.
+
 ## Results
 
 | Area | Result | Evidence |

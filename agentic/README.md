@@ -1,137 +1,64 @@
-# Closed-Loop Agentic Testing Harness (SiTL)
+# Agentic harness prototype
 
-This directory provides a Simulation-in-the-Loop (SiTL) test harness connecting local open-weights foundation models to NVIDIA Isaac Sim 6.1 via the Model Context Protocol (MCP).
+`agentic/sitl_harness.py` is an offline harness prototype. In its current
+default CLI configuration it **does not inspect or control the live Isaac
+stage**, publish ROS topics, or validate the live sensor pipeline. Its bridge
+returns deterministic mock state. Treat its JSON report as a software-path
+check only, not simulation acceptance. For live ROS/Isaac checks, use
+[`docs/interfaces.md`](../docs/interfaces.md), the relevant subsystem guide,
+and the runtime procedures in [`docs/setup/launch.md`](../docs/setup/launch.md).
 
----
+## What the code currently does
 
-## How It Works
+| Component | Implementation | Output and limitation |
+| --- | --- | --- |
+| CLI/task selection | `sitl_harness.py`, `tasks/{wheel_motion,onboarding,camera_sync}.py` | Runs a task and writes JSON to `work/sitl_test_report.json` by default. |
+| Simulated Isaac tool bridge | `base.py:IsaacSimMCPBridge` | `--mock-sim` is an `argparse store_true` flag whose default is already `true`; the current CLI therefore has no supported way to turn mock mode off. No ROS topic is published. |
+| Mock environment | `IsaacSimMCPBridge._mock_tool_execution` | Synthesizes position, joint velocities, stage properties, and camera metadata in Python. These values do not come from USD, PhysX, a camera, or ROS. |
+| Model choice | `base.py:LocalLlmAgent` | Attempts an OpenAI-compatible chat-completions request at `--endpoint`; when unavailable it falls back to a local heuristic planner. An LLM response selects a hard-coded tool name but does not make the mock bridge live. |
+| Report | `GenericAgenticHarness.run_task` | Records task metrics and pass/fail from whichever bridge ran; verify the bridge mode before interpreting it. |
 
-Instead of static unit tests, this harness uses a local Llama model as an automated testing agent:
-1. **Goal injection**: The harness defines a physical test objective (e.g. *"Drive forward at 2.0 rad/s on LunaLab DEM terrain and assert positive linear displacement without chassis instability"*).
-2. **Tool execution via MCP**: The model selects and calls MCP tools (such as `isaac_set_joint_velocity`, `isaac_step_simulation`) to interact with the active USD stage in Isaac Sim.
-3. **Ground-truth physical assertions**: The harness inspects live PhysX 5 dynamics (linear velocity, displacement, roll/pitch stability).
-4. **Iterative feedback**: If an assertion fails (e.g. chassis snagged on terrain or insufficient drive torque), the harness captures the telemetry diff and prompts the model to correct its parameters.
+`IsaacSimMCPBridge` contains a custom HTTP POST path to
+`http://127.0.0.1:8211/mcp/call` when constructed outside mock mode, but the
+checked-in CLI currently forces mock mode and silently falls back to mock
+results after a connection error. That path has not been accepted as an
+end-to-end MCP integration. The available tool schema is hard-coded in
+`base.py`; the harness does not currently discover a standard MCP server's
+tools through protocol negotiation.
 
-```mermaid
-sequenceDiagram
-    participant Runner as SiTL Test Runner (sitl_harness.py)
-    participant LLM as Local Llama (llama.cpp server)
-    participant MCP as Configured MCP Server (Isaac Sim)
-    participant PhysX as Isaac Sim 6.1 (PhysX 5)
-
-    Runner->>LLM: 1. Inject Test Goal + MCP Tool Schema
-    LLM->>Runner: 2. Tool Decision: isaac_set_joint_velocity(target_velocity=2.0)
-    Runner->>MCP: 3. Dispatch Tool Call over Socket / RPC
-    Runner->>PhysX: 4. Step Simulation (60 ticks @ 60 Hz)
-    PhysX-->>Runner: 5. Return Kinematic Telemetry (dx, velocity, roll/pitch)
-    alt Kinematic Assertion Passes
-        Runner->>Runner: Log Verification PASS & write JSON report
-    else Kinematic Assertion Fails (e.g. zero displacement)
-        Runner->>LLM: 6. Telemetry Diff: "Commanded 2.0 rad/s but measured displacement was 0.0m."
-        LLM->>Runner: 7. Self-Healing Decision: Increase torque / adjust joint drive parameters
-    end
-```
-
----
-
-## Setup Guide
-
-### 1. Set Up Local Inference (`llama.cpp` or LM Studio)
-The harness works with any OpenAI-compliant local server. It is optimized for open-weights models running within a **16GB VRAM** workstation budget (e.g. NVIDIA RTX A4000), leaving ample headroom for Isaac Sim's GPU PhysX dynamics and RTX viewport:
-
-* **NVIDIA Nemotron (First-Class NVIDIA Open Models):**
-  * `Llama-3.1-Nemotron-8B-Instruct.Q4_K_M.gguf` (~4.8 GB weights) — Takes <5 GB VRAM, leaving ~11 GB VRAM free on a 16GB card for Isaac Sim rendering and PhysX simulation.
-  * `Nemotron-Mini-4B-Instruct.Q4_K_M.gguf` (~2.5 GB weights) — Ultra-low latency tool calling footprint.
-* **Meta Llama & Qwen:**
-  * `Meta-Llama-3-8B-Instruct.Q4_K_M.gguf` (~4.8 GB)
-  * `Qwen2.5-7B-Instruct` / `Qwen2.5-32B` (with partial offload or MoE quants)
-
-**Launch with `llama.cpp` (CLI / Headless):**
-```bash
-# Example with NVIDIA Nemotron 8B:
-llama-server -m models/Llama-3.1-Nemotron-8B-Instruct.Q4_K_M.gguf --port 8080 -ngl 99
-```
-The server will be live and serving at `http://127.0.0.1:8080/v1`.
-
-**Launch with LM Studio (GUI):**
-Load your model (`Llama-3.1-Nemotron-8B`, `Meta-Llama-3-8B`, or `Qwen`), connect the `mcp/isaac-sim` tool server, and start the local inference server on port `8080` (or `1234`).
-
-*(Documentation reference: [llama.cpp HTTP server docs](https://github.com/ggerganov/llama.cpp/tree/master/examples/server) / [LM Studio](https://lmstudio.ai/))*
-
----
-
-### 2. Configure Your MCP Server(s)
-Once the `llama.cpp` server is running, you can attach any Model Context Protocol (MCP) server your workflow requires:
-
-* **Isaac Sim MCP Server**: Connect to the simulation environment using [`whats2000/isaacsim-mcp-server`](https://github.com/whats2000/isaacsim-mcp-server):
-  ```powershell
-  python -m isaacsim_mcp_server --port 8211
-  ```
-* **Extensible Tool Registry**: The harness is designed modularly—you can configure additional custom MCP servers (e.g. CAN bus diagnostics, telemetry parsers, or ROS 2 introspectors) into `IsaacSimMCPBridge` simply by passing their tool schemas and socket endpoints.
-
----
-
-### 3. Run the SiTL Verification Harness
-
-The harness is modular: `GenericAgenticHarness` accepts any task subclassing `AgenticTask`. Three versioned tasks are included in `agentic/tasks/`:
-
-* **`drive` (`wheel_motion`):** Commands wheel joints on `/jackal` and validates forward PhysX displacement.
-* **`onboarding` (`onboarding_audit`):** Developer onboarding task. Audits the stage to ensure `/jackal` has rigid body physics, 4 revolute joints, valid mass (45–65 kg), and static triangle mesh terrain collision.
-* **`camera` (`camera_sync`):** Diagnoses the `PointCloudXyzNode` warning where `CameraInfo` publishes without paired depth frames. Audits render products, 640×400 resolution, and clock synchronization.
+## Run the offline prototype
 
 From the repository root:
 
 ```powershell
-# Run the wheel drive task
-py agentic/sitl_harness.py --task drive
-
-# Run the developer onboarding stage audit
+py agentic/sitl_harness.py --task wheel_motion
 py agentic/sitl_harness.py --task onboarding
-
-# Run the camera and depth synchronization check
-py agentic/sitl_harness.py --task camera
-
-# Run with a live local llama.cpp server
-py agentic/sitl_harness.py --task drive --endpoint "http://127.0.0.1:8080/v1" --mock-sim=false
+py agentic/sitl_harness.py --task camera_sync
 ```
 
-To run automated unit and regression tests across the task suite:
+The supported choices are the keys printed by `--help`. The current code uses
+`wheel_motion`, `onboarding_audit`, and `camera_sync`; it does not use the
+short names `drive`, `onboarding`, or `camera` shown in older notes. Configure
+a local model with `--endpoint` and `--model` if desired; that affects the
+planner request only. The mock tool results remain synthetic. Do not use
+`--mock-sim=false`: `argparse` defines this as a boolean store-true option, so
+that spelling is not supported.
+
+Run the harness unit tests with:
+
 ```powershell
 py -m pytest tests/test_agentic_harness.py
 ```
 
----
+The JSON report contains the task name, attempts, chosen tool actions, task
+metrics, and success status. In mock mode, metrics such as displacement or
+camera FPS are fixed fixture behavior from `base.py` and cannot establish
+rover motion or a published stream.
 
-## Sample Output & Verification Report
+## What is required for live acceptance
 
-When executed, the harness generates an audit report at `work/sitl_test_report.json`:
-
-```json
-{
-  "goal": "rover_forward_kinematic_check",
-  "overall_success": true,
-  "iterations_taken": 1,
-  "final_displacement_m": 0.500,
-  "attempts": [
-    {
-      "iteration": 1,
-      "agent_decision": {
-        "tool": "isaac_set_joint_velocity",
-        "arguments": {
-          "joint_names": [
-            "front_left_wheel_joint",
-            "front_right_wheel_joint",
-            "rear_left_wheel_joint",
-            "rear_right_wheel_joint"
-          ],
-          "target_velocity": 2.0
-        }
-      },
-      "displacement_m": 0.500,
-      "speed_mps": 0.500,
-      "passed": true,
-      "failure_reasons": []
-    }
-  ]
-}
-```
+The harness would need a verified live Isaac bridge with a documented protocol,
+an explicit CLI switch that cannot silently fall back to mock results, and
+tests that fail closed when live telemetry is missing. Live camera cadence and
+ROS topic payloads should be measured with the dedicated ROS probes, not this
+mock harness. See the [interface acceptance criteria](../docs/interfaces.md#acceptance-criteria-and-current-evidence).

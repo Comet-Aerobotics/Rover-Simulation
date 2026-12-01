@@ -1,92 +1,76 @@
-# Lesson 03: Closed-Loop Agentic Testing (SiTL)
+# Lesson 03: Agentic harness prototype and mock testing
 
 ## Overview
-In this lesson, you will learn how to pair local open-weights language models (via `llama.cpp`) with NVIDIA Isaac Sim using the Model Context Protocol (MCP) to run automated, physics-grounded simulation tests.
 
----
+This lesson shows how the repository's Python harness selects task actions,
+checks task assertions, and writes a report. It currently exercises a
+deterministic **mock bridge**, not live Isaac Sim or ROS 2. Its pass result is
+not evidence that a rover moved, a USD prim was inspected, or a camera topic
+was received. See the [agentic implementation guide](../agentic/README.md) and
+[published interface acceptance criteria](../docs/interfaces.md).
 
-## 1. Key Concepts
-
-### Grounded Physical Assertions vs. Blind Generation
-Traditional automated tests in simulation are brittle and require hard-coding every permutation. Raw LLM code generation, on the other hand, frequently hallucinates ungrounded parameters.
-
-Our **Simulation-in-the-Loop (SiTL)** harness bridges these paradigms:
-1. The harness presents a high-level test objective to the model.
-2. The model commands simulation tools via standard MCP interfaces (e.g. `isaac_set_joint_velocity`).
-3. The harness advances PhysX dynamics and evaluates ground-truth kinematic metrics.
-4. If an assertion fails, the telemetry diff is returned to the model for automated self-healing.
+## 1. Current data flow
 
 ```mermaid
 flowchart LR
-    Goal["1. Test Goal"] --> Model["2. Local Llama (llama.cpp)"]
-    Model -->|"3. MCP Tool Call"| Bridge["4. Isaac Sim MCP Bridge"]
-    Bridge -->|"5. Joint Drive"| PhysX["6. PhysX 5 Dynamic Step"]
-    PhysX -->|"7. Ground-Truth Telemetry"| Assertion{"8. Physical Assertion?"}
-    Assertion -->|"Pass"| Report["9. Success Audit Report"]
-    Assertion -->|"Fail"| Feedback["10. Telemetry Diff Feedback"]
-    Feedback --> Model
+    Task["Task objective"] --> Planner["Local LLM request or heuristic fallback"]
+    Planner -->|"Selects hard-coded tool action"| Harness["GenericAgenticHarness"]
+    Harness --> Mock["Python mock bridge"]
+    Mock -->|"Synthetic pose, stage, or camera state"| Check["Task assertion"]
+    Check --> Report["work/sitl_test_report.json"]
 ```
 
----
+`agentic/sitl_harness.py` creates the task, LLM planner, and bridge. The
+`--mock-sim` CLI flag is a `store_true` option with a default of `true`, so the
+current CLI always runs in mock mode. A local LLM endpoint may choose a
+hard-coded action; if it is unavailable the heuristic planner is used. The
+bridge returns fixture values from `agentic/base.py` and does not publish ROS
+topics or step the actual PhysX timeline.
 
-## 2. Guided Exercise: Running and Extending an Agentic Task
+## 2. Run the tasks
 
-### Step 1: Run the Default Wheel Drive Task
 From the repository root:
+
 ```powershell
 py agentic/sitl_harness.py --task drive
+py agentic/sitl_harness.py --task onboarding
+py agentic/sitl_harness.py --task camera
 ```
 
-Observe the test log:
-1. Baseline telemetry is sampled (`start_x`).
-2. The agent selects `isaac_set_joint_velocity` with `target_velocity: 2.0`.
-3. PhysX advances 60 ticks (1.0 second).
-4. Forward displacement is verified ($dx \ge 0.15\text{ m}$) and chassis stability is checked (roll/pitch $< 25^\circ$).
+The aliases above map to `wheel_motion`, `onboarding_audit`, and
+`camera_sync`. Each task makes assertions against mock responses. The JSON
+report defaults to `work/sitl_test_report.json`; pass `--output-report` to
+choose another path. To check the harness code itself:
 
-### Step 2: Inspect the Output Audit Report
-Open `work/sitl_test_report.json` to review the structured results:
-```json
-{
-  "task_id": "wheel_motion",
-  "overall_success": true,
-  "iterations_taken": 1,
-  "final_metrics": {
-    "displacement_m": 0.500,
-    "linear_speed_mps": 0.500,
-    "roll_deg": 0.0,
-    "pitch_deg": 1.2
-  }
-}
+```powershell
+py -m pytest tests/test_agentic_harness.py
 ```
 
----
+## 3. Inspect the report
 
-## 3. Hands-On Experiment ("Try It Yourself")
+Open `work/sitl_test_report.json` and review the task name, planner action,
+bridge result, metrics, and pass/fail reasons. In the wheel task, for example,
+the mock bridge computes a synthetic displacement from the requested wheel
+speed. That number is useful for checking task logic, but it is not a physical
+measurement. The onboarding task reads preloaded mock properties; the camera
+task reads mock render-product metadata, not image messages or header stamps.
 
-### Experiment: Inducing an Assertion Failure & Triggering Self-Healing
-* **Action**: Open `agentic/tasks/wheel_motion.py`. Change `min_displacement_expected = 5.0` (an impossible distance to cover in 1 second at normal drive speed).
-* **Prediction**: What will happen on Iteration 1? How will the harness communicate the failure to the model?
-* **Run**:
-  ```powershell
-  py agentic/sitl_harness.py --task drive --max-retries 3
-  ```
-* **Observe**:
-  * Iteration 1 fails: `Displacement 0.500m below minimum threshold 5.000m`.
-  * The harness constructs a feedback prompt containing the measured deficit.
-  * On Iteration 2, the agent attempts to increase drive velocity (`target_velocity = 4.0`).
+## 4. Know what a live test would require
 
----
+A live integration would need a verified Isaac bridge, a switch that genuinely
+disables mock mode, and failure behavior that refuses to replace missing live
+telemetry with fixtures. The current custom HTTP fallback has not met that
+criterion. Use the ROS topic probes and Isaac runtime checks in the subsystem
+guides for current acceptance; do not describe this harness as a live MCP
+verification tool.
 
-## 4. Knowledge Check
+**Question:** Why can a passing mock assertion not close a camera or motion
+acceptance criterion?
 
-**Question 1**: Why is telemetry feedback (the difference between commanded velocity and measured displacement) provided back to the model rather than just raising a standard Python `AssertionError`?
 <details>
 <summary>Answer</summary>
-Returning structured telemetry turns a binary test failure into an actionable engineering problem. It gives the agent the physical context needed to reason about whether the issue was low torque, excessive friction, or a collision snag, enabling automated parameter remediation.
-</details>
 
-**Question 2**: How does the Model Context Protocol (MCP) protect against unsafe or destructive simulation modifications?
-<details>
-<summary>Answer</summary>
-MCP restricts the model's interactions to a strict, typed tool schema (e.g. predefined setters, inspectors, and step commands). The model cannot execute arbitrary shell commands or corrupt unexposed files.
+The assertion consumes values synthesized by Python rather than messages from
+the camera graph or state from PhysX. A live check must receive the topic
+payload, validate its frame/time/content, and confirm the downstream behavior.
 </details>

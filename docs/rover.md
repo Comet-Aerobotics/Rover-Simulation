@@ -2,6 +2,11 @@
 
 The selected robot is a local Jackal USD asset composed under `/jackal`. Its body, four wheel links, collision shapes, revolute joints, and sensor mounts are in the USD hierarchy. ROS supplies a desired planar velocity; an Isaac Sim differential controller turns it into wheel commands. The saved scene, not `config/simulation.yaml`, determines the actual physics values at runtime.
 
+The [interface contract](interfaces.md) distinguishes the teleop/Nav2
+`/cmd_vel` sources, Isaac drive graph, teleop odometry, and mapping wheel
+odometry. This guide focuses on the physical path, geometry authority, and
+checks needed to judge rover motion.
+
 ## Motion path
 
 ```text

@@ -2,6 +2,12 @@
 
 Tests and validators answer different questions. Pure Python tests cover mapping and terrain math; USD audits inspect saved structure; a running Isaac Sim scene is needed for contact, sensors, and controller behavior.
 
+The agentic tests use the offline mock harness and do not test ROS publishers.
+For topic-level checks, follow the [published interface contract](../docs/interfaces.md)
+and current [acceptance record](../docs/acceptance-2026-12-01.md). Always record
+whether an observation came from a unit fixture, saved-USD audit, headless
+runtime, or GUI playback.
+
 | Check | Command or file | What it establishes |
 | --- | --- | --- |
 | Joystick mapping | `pytest ros2/cometbot_ws/src/cometbot_control/test/test_mapping.py` | Axis selection, shaping, deadzone, and missing-input behavior |

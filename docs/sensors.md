@@ -2,6 +2,11 @@
 
 Sensors are prims in the saved canonical USD. Action Graph nodes create render products or read sensor/pose data and publish ROS 2 messages during playback. A visible camera or lidar model alone does not prove that a ROS topic is publishing useful data; topic delivery and image content depend on the running stage and bridge.
 
+The [published interface contract](interfaces.md) lists every sensor, timing,
+and frame output with its ROS type, owner, purpose, implementation file, and
+recorded acceptance status. This guide explains the physical model represented
+by the simulated streams and the limits of that model.
+
 ## OAK-style RGB and depth camera
 
 **OAK** is Luxonis's OpenCV AI Kit camera family. An actual OAK-D Pro combines a color camera with two monochrome stereo cameras; its processor matches left/right image features to estimate depth. The Pro infrared dot projector adds texture to plain surfaces such as a floor, and its IR flood illumination helps in low light. OAK hardware can also run vision models on-device through DepthAI and report motion from an integrated IMU. Those hardware capabilities are described in the [Luxonis overview](https://docs.luxonis.com/overview), [depth guide](https://docs.luxonis.com/hardware/platform/features/depth), and [OAK-D Pro comparison](https://docs.luxonis.com/hardware/platform/comparison/vs-realsense).
@@ -23,7 +28,7 @@ The stage also contains two infrared camera prims under `camera_link`, a `third_
 
 This simulation currently models an OAK-like **output interface**, not the OAK-D Pro's complete sensing process. The active graph renders one rover-mounted camera viewpoint and derives RGB and depth images from Isaac Sim's scene renderer; it does not stereo-match the two infrared prims, project IR dots, model low-texture depth failures, emulate the onboard DepthAI processor, or publish an OAK IMU stream. Rendered depth is therefore an idealized geometry measurement, not a validated prediction of real OAK stereo accuracy on sand. The camera model and CameraInfo still require content and calibration acceptance before using them for physical sensor validation.
 
-The launcher sets the OAK prim's `omni:sensor:tickRate` to 10 Hz in memory unless `ROVER_OAK_TICK_RATE_HZ` selects another rate. A drained historical ROS probe counted 36 RGB and 36 depth messages over four simulated seconds at 10 Hz, versus six of each at 2 Hz. For fast controller use, `-NoOak` disables the active OAK graph before Play; image and camera-info streams then stop, while lidar, TF, clock, and driving remain. Earlier full-GUI runs measured roughly 40–45 FPS with OAK enabled. Those measurements have not been repeated on the current canonical scene. See [performance analysis](performance-analysis.md).
+The launcher sets the OAK prim's `omni:sensor:tickRate` to 10 Hz in memory unless `ROVER_OAK_TICK_RATE_HZ` selects another rate. A drained historical ROS probe counted 36 RGB and 36 depth messages over four simulated seconds at 10 Hz, versus six of each at 2 Hz. In the latest recorded 15-second Windows-to-WSL probe, depth arrived at 2.26 Hz and depth CameraInfo arrived 6.53 times as often; all received depth frames had an exact timestamp match. This confirms pairing for received frames, not the 10 Hz delivery target. For fast controller use, `-NoOak` disables the active OAK graph before Play; image and camera-info streams then stop, while lidar, TF, clock, and driving remain. See the [acceptance record](acceptance-2026-12-01.md) and [performance analysis](performance-analysis.md).
 
 ## VLP-16 lidar and visualization
 
@@ -47,6 +52,11 @@ The shared Jackal lidar USD was edited to enable ray and point drawing. Reload t
 | `/ROS2_Connection_Test` | Connection-test clock → `/isaac_test_clock` | Does not publish a second `/clock` |
 
 A prior `/tf` sample contained laser and camera frames despite earlier PoseTree warnings. The mapping launch adds `base_link → oak_d_optical_frame` from the canonical camera mount. Verify the full TF tree during a drive. Camera and lidar graphs also depend on the ROS 2 Bridge, matching domain/middleware, and a playing timeline. See [mapping](mapping.md) for TF ownership.
+
+In mapping mode, `/joint_states` feeds the wheel encoder node, which owns
+`/odom` and `odom → base_link`; Isaac's pose-derived reference is published as
+`/sim/ground_truth/odom`. See [Wheel encoder odometry](mapping.md#wheel-encoder-odometry)
+for the wheel geometry, ownership split, and live verification commands.
 
 ## Practical acceptance sequence
 

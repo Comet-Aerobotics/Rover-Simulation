@@ -12,8 +12,31 @@ Windows launch orchestration for Isaac Sim and WSL/Docker, including diagnostics
 - stop_mapping.ps1
 - stop_rover.ps1
 
+## Entry-point effects
+
+| Script | Runtime effect | Output/publisher consequence |
+| --- | --- | --- |
+| `start_rover_all.ps1` | Compatibility wrapper around `start_rover.ps1` | Same teleop mode; it does not publish a ROS topic itself. |
+| `start_rover.ps1` | Diagnostics or teleop startup; selects controller device(s), starts/reuses `aiaa_rover_dev`, Joy nodes, teleop node, and Isaac when needed | Teleop path creates `/joy` (or `/joy_left`, `/joy_right`) and `teleop_publisher` writes `/cmd_vel`. Isaac graphs must be playing to consume the command and publish sensors. |
+| `start_mapping.ps1` | Starts the mapping ROS launch and fresh canonical-scene Kit process with visual-odometry TF ownership | Isaac's pose estimate moves to `/sim/ground_truth/odom`; the launch hook creates `/joint_states`; `wheel_odometry` owns `/odom`; RTAB-Map/Nav2 run. No separate RGB-D VO node is currently launched. |
+| `start_isaac_sim.ps1` | Starts Kit with the selected ROS environment and scene hook | Configures saved Isaac publishers, scene-specific runtime mutations, OAK mode/rate, and sand helper; actual publishing starts at Play. |
+| `select_rover_scene.ps1` | Resolves the canonical or explicit scene path | Selects a USD only; it does not edit or publish data. |
+| `stop_mapping.ps1` | Stops mapping/Nav2 ROS launches and allows database close | Stops ROS map/cloud outputs; it does not stop or save Isaac. |
+| `stop_rover.ps1` | Stops this project's Joy/teleop nodes in the chosen container | Stops teleop `/cmd_vel`; leaves the container and Kit open. |
+
+`-NoOak` disables the OAK camera output graph for a fresh launch; `/oak/*`
+image and CameraInfo streams then stop, while drive, lidar, TF, and clock stay
+enabled. The [interface contract](../../docs/interfaces.md) defines the topic
+types and acceptance state for each launch mode.
+
 ## Simulation relevance
 These helpers make startup and diagnostics repeatable across the Windows host and WSL runtime.
+
+The launch scripts select the teleop or mapping publisher ownership mode and
+configure the Kit process; they do not themselves produce sensor data. See
+[Published interfaces](../../docs/interfaces.md) for the resulting ROS topics,
+their consumers, and acceptance checks, and [launch workflow](../../docs/setup/launch.md)
+for each option's effect.
 
 ## Controller selection
 

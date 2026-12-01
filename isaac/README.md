@@ -2,6 +2,12 @@
 
 The USD stage owns the live robot, environment, sensor prims, and Action Graphs. This folder contains inspection, launch-hook, and sand-runtime code; it is not a second scene definition.
 
+The launch hook is also responsible for mapping-only runtime wiring: it moves
+Isaac's pose odometry to `/sim/ground_truth/odom` and creates the
+`/joint_states` graph before ROS wheel odometry owns `/odom`. These changes
+are in-memory. See the [interface contract](../docs/interfaces.md) and
+[mapping guide](../docs/mapping.md) for mode-specific publications.
+
 | Path | Role |
 | --- | --- |
 | `diagnostics/open_scene_on_start.py` | Opens the launcher-selected USD inside Kit and attaches sand runtime when requested |

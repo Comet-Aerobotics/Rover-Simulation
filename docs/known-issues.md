@@ -2,7 +2,12 @@
 
 Reviewed 2026-12-01 against the saved scene, current working tree, and isolated runtime probes. Historical observations are labeled. The canonical scene now uses the user's measured 55 kg total; headless drive and camera tests were run against that saved scene. Current scenario metrics are in the [acceptance record](acceptance-2026-12-01.md).
 
+For the complete topic, frame, and artifact contract—including each source,
+consumer, and criterion—see [published interfaces](interfaces.md).
+
 ## Confirmed and actionable
+
+- **Dedicated RGB-D visual odometry is not in the current mapping launch.** `mapping.launch.py` starts `rgbd_sync`, wheel encoder odometry, and RTAB-Map SLAM with wheel `/odom` as the odometry input. It does not launch `rtabmap_odom/rgbd_odometry` or produce a separate `/rtabmap/odom`. The live RGB-D SLAM/map path works, but a requirement for an independent visual-odometry estimate is not met. See [mapping](mapping.md) and [interface criteria](interfaces.md#acceptance-criteria-and-current-evidence).
 
 - **Full GUI remains below the 60 FPS driving target.** GPU dynamics against the detailed terrain caused the original roughly 16 FPS run. CPU physics, now the scene and launch default, plus a 10 Hz OAK setting and one drive graph bring powered headless sand to roughly 63–69 FPS, but full-GUI Kit measured about 40–45 FPS while playing with OAK enabled. Tracy showed the large camera-on/off gap includes a Play-time switch to fast timeline mode, which triples physics/graph updates per displayed frame. With scheduling matched, enabling OAK adds about 1.1–2.3 ms/frame. A camera-on, forced realtime trial drove, formed a rut, delivered RGB/depth/lidar, and measured 57.0 FPS. `-NoOak` keeps driving, sand, lidar, TF, and clock active for fast teleop while omitting OAK image/CameraInfo streams; neither mode consistently satisfies the 60 FPS target. See `docs/performance-analysis.md`.
 - **GUI timeline settings need a coherent-clock check.** The saved stage uses 24 time codes/s while the GUI timeline targets 60 FPS. With OAK active, Kit switched to fast playback and a 72 Hz loop limit at Play; the resulting simulation advanced faster than wall time. Forcing fast mode off raised the camera-on GUI result to about 57–58 FPS and preserved powered movement and sensor delivery in one trial. Validate physics time, wall time, `/clock`, image headers, and controller response together before making a persistent timing change. See `docs/performance-analysis.md`.

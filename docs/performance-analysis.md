@@ -2,6 +2,10 @@
 
 Measured November 6–10, 2026, on the 55 kg rover scene in Isaac Sim 6.1. The operator reported about 16 FPS in the GUI. The November 9 live sand window showed 10.9–11.9 FPS while playing, with lidar rays displayed. The older controlled results below used separate headless processes; the November 10 results include fresh **full-GUI Kit** processes with the sand scene playing. Four full-GUI Tracy traces were captured for the OAK/timeline comparison below. On November 13, CPU dynamics with MBP broadphase became the saved rover-scene and launcher default; the original GPU results remain historical comparison data.
 
+This page is a dated performance record. Current output names and acceptance
+criteria live in [published interfaces](interfaces.md); current unresolved
+timing and sensor delivery limits are summarized in [known issues](known-issues.md).
+
 ## November 10: Tracy trace separates camera work from timeline scheduling
 
 The earlier OAK-on/off comparison was confounded: with the OAK graph enabled, Kit changed `/app/player/useFastMode` from `false` to `true` at Play. With the graph disabled before Play, it remained `false`. At the end of the same-length probes, the enabled case had advanced about three times as much simulation time (31.21 versus 10.42 seconds). NVIDIA's [multi-tick timing guide](https://docs.isaacsim.omniverse.nvidia.com/latest/sensors/isaacsim_sensors_multitick_rendering.html) explains that fast mode bypasses timeline subsampling when the run loop exceeds stage `timeCodesPerSecond`; this can speed simulated time relative to wall time. The exact code path that toggles fast mode when this graph is active has not been isolated.

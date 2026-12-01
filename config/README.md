@@ -2,6 +2,10 @@
 
 These YAML files express project intent. Some values are loaded directly by ROS or terrain Python; others are checks against values authored in USD. Editing YAML alone does not necessarily change an open Isaac Sim stage.
 
+Use the [published interface contract](../docs/interfaces.md) to connect each
+configuration file to the topics or artifacts it controls and to see which
+runtime check demonstrates that the configured behavior is actually active.
+
 | File | Main values | Runtime consumer / authority |
 | --- | --- | --- |
 | `terrain.yaml` | DEM paths, grid size/resolution, collision expectation, rut coefficients | `terrain/` and sand runtime read it; ground prim is still authored in USD |

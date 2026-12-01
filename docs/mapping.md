@@ -7,6 +7,10 @@ and Nav2.
 The OAK stream is RGB plus renderer-derived depth from one view. It is an
 idealized RGB-D sensor, not a simulated stereo-depth processor.
 
+For the complete topic/frame ownership and evaluation artifact contract, see
+[Published interfaces](interfaces.md). This guide focuses on how mapping,
+navigation, and terrain comparison are launched and configured.
+
 ## Topic and frame contract
 
 | Topic or frame | Publisher | Consumer or purpose |
@@ -14,7 +18,7 @@ idealized RGB-D sensor, not a simulated stereo-depth processor.
 | `/clock` | Isaac `ClockGraph` | Simulation time for ROS nodes |
 | `/oak/rgb/image_raw`, `/oak/rgb/camera_info` | Isaac `/ActionGraph` | RTAB-Map RGB-D synchronization |
 | `/oak/depth`, `/oak/depth/camera_info` | Isaac `/ActionGraph` | RTAB-Map depth and `depth_image_proc` |
-| `/rtabmap/rgbd_image` | `rtabmap_sync/rgbd_sync` | RTAB-Map visual odometry and SLAM |
+| `/rtabmap/rgbd_image` | `rtabmap_sync/rgbd_sync` | Synchronized RGB-D input to RTAB-Map SLAM |
 | `/oak/points` (optional) | `pointcloud.launch.py` | Depth point cloud from `depth_image_proc` |
 | `/joint_states` | Isaac `JointStateGraph` attached by the scene launch hook | Wheel encoder positions and speeds |
 | `base_link → oak_d_optical_frame` | Mapping launch static TF | Camera extrinsics derived from the canonical USD mount |
@@ -28,7 +32,7 @@ idealized RGB-D sensor, not a simulated stereo-depth processor.
 
 The static `base_link → oak_d_optical_frame` transform is authored in
 `mapping.launch.py` as translation `(0.5, 0, 0.696)` metres and quaternion
-`(0.59966056, -0.59966056, 0.37470951, -0.37470951)` in ROS `x,y,z,w`
+`(0.56098553, -0.56098553, 0.43045933, -0.43045933)` in ROS `x,y,z,w`
 order. These values come from the canonical USD camera mount and must be
 rechecked if that mount changes.
 
@@ -43,12 +47,18 @@ Nav2: both would publish `/cmd_vel`. The mapping starter checks for an active
 teleop process in this project's container. Do not save the mode-specific
 in-memory TF edits over the canonical USD from Isaac's GUI.
 
-The launch hook also creates `/joint_states` from Isaac's articulation encoder
-state. `wheel_odometry` integrates mean left/right wheel angular speeds using
-the configured 0.098 m wheel radius and 0.3755 m track width. Its odometry is
-dead reckoning and will accumulate slip and integration error; RTAB-Map uses
-visual loop closure to correct the map trajectory. Isaac's pose-derived odometry
-remains separately available as `/sim/ground_truth/odom` during evaluation.
+## Wheel encoder odometry
+
+In mapping mode, the scene launch hook attaches Isaac's `JointStateGraph` and
+publishes `/joint_states` from articulation encoder state. The ROS package's
+`wheel_odometry` node integrates the mean angular speeds of the left and right
+wheel pairs using a 0.098 m wheel radius and 0.3755 m track width. It publishes
+`nav_msgs/msg/Odometry` on `/odom` and the matching `odom → base_link` transform.
+RTAB-Map and Nav2 consume that odometry. This is dead reckoning, so wheel slip
+and integration error accumulate; RTAB-Map visual loop closure corrects its map
+trajectory. Isaac's pose-derived reference remains available as
+`/sim/ground_truth/odom` for evaluation. The mapping-specific ownership and
+verification commands are in [ROS 2: topic and owner map](ros2.md#topic-and-owner-map).
 
 ## Start a mapping run
 
@@ -59,7 +69,7 @@ From PowerShell in the repository root, with Isaac Sim closed:
 ```
 
 The script rebuilds/starts the ROS image without a joystick requirement, opens
-the canonical scene with visual-odometry TF ownership, and starts the mapping
+the canonical scene with wheel-odometry TF ownership, and starts the mapping
 and navigation launches in the container. Use `-NoNav2` to run SLAM alone.
 Add `-Headless` for an auto-playing headless runtime check; the normal GUI
 launch waits for **Play**. In SLAM-only mode, add one deliberate `/cmd_vel`
@@ -87,10 +97,20 @@ ros2 run tf2_ros tf2_echo base_link oak_d_optical_frame
 TF continuity before sending navigation goals. The standalone
 `python3 /opt/rover/scripts/check_camera_sync.py` compares `/oak/depth` with
 `/oak/depth/camera_info` using exact header stamps. The 10 Hz camera setting is
-a simulation-time target; the measured headless Windows/WSL run delivered depth
-at 0.33 Hz over a 15-second window with 4/5 messages exactly paired. Despite
-the low cadence, RTAB-Map generated a live occupancy grid and colored cloud.
-Low-texture sand and timing may challenge visual odometry.
+a simulation-time target; the latest recorded 15-second Windows/WSL sample
+delivered 34 depth frames (2.26 Hz) and 222 depth CameraInfo messages. Every
+received depth stamp had an exact CameraInfo match. This does not meet the 10 Hz
+delivery target. RTAB-Map nevertheless generated a live occupancy grid and
+colored cloud; see the [acceptance record](acceptance-2026-12-01.md).
+
+The current `mapping.launch.py` starts RGB-D synchronization, wheel encoder
+odometry, and the RTAB-Map SLAM node. It does **not** launch a separate
+`rtabmap_odom/rgbd_odometry` visual-odometry node or configure a distinct
+`/rtabmap/odom` output. Thus `/odom` is wheel-encoder dead reckoning and
+RTAB-Map uses visual RGB-D data for mapping/loop closure and `map → odom`
+correction. If the requirement is specifically for independent visual
+odometry to be published and fused with wheel odometry, that criterion remains
+unimplemented. Low-texture sand and timing can also challenge the visual map.
 
 ## Run W1 → W2 → W3
 
@@ -163,12 +183,32 @@ py evaluation/compare_clouds.py --ground-truth work/ground_truth.ply --reconstru
 The result contains mean symmetric nearest-neighbor Chamfer distance over the
 observed terrain, elevation RMSE, elevation bias, accepted/rejected point
 counts, and an elevation-error PNG. Report the transform and filter thresholds
-with each metric. If both PLY files contain per-vertex RGB values, the script
-also reports mean absolute and RMS RGB error and writes `color_error.png`.
-The current ground-truth mesh has no calibrated per-vertex color, so color
-scoring is skipped until a calibrated colored reference is supplied. For a sand run, capture a
-terrain snapshot at the same simulation time as the reconstruction; the
-canonical mesh is only the undeformed baseline.
+with each metric. For details on RGB prerequisites and outputs, see
+[Color evaluation](#color-evaluation). For a sand run, capture a terrain
+snapshot at the same simulation time as the reconstruction; the canonical mesh
+is only the undeformed baseline.
+
+## Color evaluation
+
+`evaluation/compare_clouds.py` computes color metrics only when **both** the
+ground-truth PLY and reconstructed PLY contain per-vertex RGB. It reports
+mean absolute error and root-mean-square error across RGB channels on the
+0–255 scale, and writes `color_error.png` in the selected output directory.
+It matches each reconstructed point to the nearest ground-truth point in XY,
+then accepts matches within the configured coverage radius (default 0.05 m)
+and vertical-error limit (default 0.25 m). This is a reconstructed-to-reference
+nearest-neighbor comparison, not a symmetric color distance. The same
+`scene_from_map` transform is applied before comparison; measure and validate
+that transform independently for meaningful results.
+
+The reconstruction export path preserves RGB when RTAB-Map's
+`/rtabmap/cloud_map` includes it ([`save_cloud.py`](../ros2/cometbot_ws/src/cometbot_control/cometbot_control/save_cloud.py)
+writes RGB fields to PLY).
+The current terrain ground-truth PLY is XYZ-only and has no calibrated
+per-vertex color, so the script deliberately skips color scoring and produces
+no `color_error.png` for the current reference. A rendered camera image or
+un-calibrated material color is not a valid substitute for a calibrated
+ground-truth color field.
 
 ## Validation status
 

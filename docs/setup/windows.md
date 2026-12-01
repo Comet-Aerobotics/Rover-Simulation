@@ -2,6 +2,11 @@
 
 The observed installation uses Isaac Sim 6.1 at `C:\isaac-sim\_build\windows-x86_64\release`, WSL Ubuntu, Docker accessible from WSL, and `usbipd-win` for controller attachment. Local paths and ROS environment overrides belong in `.env` (copy `.env.example` first). Check the selected scene and controller before launching a live drive.
 
+The Windows scripts configure and start the host side; Isaac publishes sensor,
+clock, and pose data while its timeline plays. See the [published interface
+contract](../interfaces.md) for topic owners and the [launch guide](launch.md)
+for the precise mode-specific setup.
+
 | Requirement | Why | Check |
 | --- | --- | --- |
 | Isaac Sim 6.1 and bundled ROS Humble libraries | Scene/graph compatibility and Windows Bridge | `ISAAC_SIM_ROOT`, launcher output, Isaac extension log |

@@ -8,22 +8,31 @@ Sim 6.1 to ROS 2 Humble in WSL/Docker.
 * **One scene of record:** `scenes/CAMERASYNCSSMOETIMES.usd` contains the Jackal rover, 1 cm LunaLab terrain, sensors, physics, and ROS Action Graphs.
 * **Control:** Joystick teleop or Nav2 publishes `/cmd_vel` to the Isaac drive graph. Run only one command source at a time.
 * **Perception:** Isaac publishes rendered RGB and depth on `/oak/*`, VLP-16 LaserScan on `/scan`, and simulation time on `/clock`. The OAK depth is idealized renderer depth, not stereo matching.
-* **Mapping and navigation:** RTAB-Map RGB-D visual odometry and mapping, Nav2 navigation, and a W1→W2→W3 waypoint runner are available through the mapping launch. Live end-to-end acceptance is still required.
-* **Terrain evaluation:** Export the composed terrain mesh, RTAB-Map cloud/mesh, and compare overlap with Chamfer distance and elevation RMSE.
+* **Mapping and navigation:** RTAB-Map RGB-D mapping, wheel-encoder `/odom`, Nav2, and the W1→W2→W3 waypoint runner completed a canonical-scene headless integration run. A distinct RTAB-Map visual-odometry node is not currently launched; camera cadence and Nav2 timing also need sustained acceptance.
+* **Terrain evaluation:** Export the composed terrain mesh and RTAB-Map cloud/mesh, then compare aligned overlap with Chamfer distance and elevation RMSE. RGB error is implemented conditionally, but the current reference terrain has no calibrated vertex colors.
+
+The [published interface contract](docs/interfaces.md) describes every current
+ROS topic, frame owner, export artifact, implementation path, and acceptance
+criterion. The [documentation index](docs/README.md) links the in-depth
+subsystem guides.
 
 ---
 
 ## System Architecture
 
 The current simulation has two command modes. Teleop uses joystick input;
-mapping mode uses RTAB-Map for `map → odom → base_link` and Nav2 for `/cmd_vel`.
-See [mapping](docs/mapping.md) for the exact topic and frame contract.
+mapping mode uses wheel odometry for `odom → base_link`, RTAB-Map for
+`map → odom`, and Nav2 for `/cmd_vel`.
+See [published interfaces](docs/interfaces.md) for the topic/frame contract
+and [mapping](docs/mapping.md) for launch, SLAM, navigation, and evaluation.
 
 ```mermaid
 flowchart LR
     DEM["Canonical LunaLab USD terrain"] --> GT["Ground-truth PLY"]
-    ISAAC["Isaac Sim: Jackal + OAK + lidar"] -->|"/oak RGB-D, /scan, /clock"| RTAB["RTAB-Map visual SLAM"]
-    RTAB -->|"/map, /odom, TF"| NAV["Nav2"]
+    ISAAC["Isaac Sim: Jackal + OAK + lidar"] -->|"RGB-D, /scan, /clock"| RTAB["RTAB-Map RGB-D SLAM"]
+    ISAAC -->|"/joint_states"| WODOM["wheel_odometry"]
+    WODOM -->|"/odom, odom → base_link"| RTAB
+    RTAB -->|"/map, map → odom"| NAV["Nav2"]
     WAY["W1 → W2 → W3"] --> NAV
     NAV -->|"/cmd_vel"| ISAAC
     ISAAC -->|"/sim/ground_truth/odom"| EVAL["Evaluation"]
@@ -35,28 +44,23 @@ flowchart LR
 
 ## Closed-Loop Agentic Testing (SiTL)
 
-The [`agentic/`](agentic/README.md) directory contains a simulation-in-the-loop testing harness connecting local open-weights models (such as NVIDIA Nemotron, Meta Llama, or Qwen) to Isaac Sim using the Model Context Protocol (MCP):
-
-The current CLI defaults to a mock bridge; its reports do not establish live
-Isaac motion or sensor delivery. Use the ROS and Isaac checks in this guide for
-the integration described here.
-
-* **Tool execution via MCP:** The model inspects the USD stage and commands joint velocity using standard MCP tools (compatible with [`isaacsim-mcp-server`](https://github.com/whats2000/isaacsim-mcp-server) or custom tool servers).
-* **Ground-truth physical assertions:** The harness steps PhysX dynamics and validates that commanded wheel velocity actually moves the chassis forward along the +X axis without tipping over.
-* **Iterative self-healing:** When physical assertions fail (e.g. low drive torque, wheel slippage, or collision snags), telemetry diffs are piped back to the model for automated parameter correction.
+The [`agentic/`](agentic/README.md) directory contains an offline harness
+prototype. Its current CLI runs against deterministic mock stage and motion
+data; it does not read live USD/PhysX state or publish ROS topics. The report
+can check harness behavior, but it cannot establish physical rover motion,
+sensor delivery, or Action Graph correctness. See its guide for the bridge
+limitations and [published interface acceptance](docs/interfaces.md).
 
 ```mermaid
 flowchart LR
-    Goal["1. Test Goal"] --> Model["2. Local Nemotron / Llama / Qwen (LM Studio / llama.cpp)"]
-    Model -->|"3. MCP Tool Call"| Bridge["4. Isaac Sim MCP Bridge"]
-    Bridge -->|"5. Joint Drive"| PhysX["6. PhysX 5 Dynamic Step"]
-    PhysX -->|"7. Ground-Truth Telemetry"| Assertion{"8. Physical Assertion?"}
-    Assertion -->|"Pass"| Report["9. Success Audit Report"]
-    Assertion -->|"Fail"| Feedback["10. Telemetry Diff Feedback"]
-    Feedback --> Model
+    Goal["Task objective"] --> Model["Local LLM or heuristic fallback"]
+    Model -->|"Selects a hard-coded tool action"| Harness["Python task harness"]
+    Harness -->|"Default: fixture request"| Mock["Mock bridge in agentic/base.py"]
+    Mock -->|"Synthetic state"| Assertion["Task-specific assertion"]
+    Assertion --> Report["JSON report under work/"]
 ```
 
-**Local Open Model Running MCP Tools Against Isaac Sim (NVIDIA RTX A4000):**
+**Historical MCP experiment screenshot (not evidence for the current offline harness):**
 ![Local LLM MCP Inspection](docs/media/lm_studio_isaac_mcp.png)
 
 ```powershell
@@ -79,7 +83,7 @@ py -m pytest tests/test_agentic_harness.py
 * **Simulation:** NVIDIA Isaac Sim 6.1
 * **Container Runtime:** Docker Desktop with WSL 2 integration
 * **ROS 2:** Humble (`rmw_fastrtps_cpp`, Domain 0)
-* **Optional Hardware:** REV SPARK MAX motor controller + USB-to-CAN adapter
+* **Hardware context only:** REV SPARK MAX + USB-to-CAN hardware is not driven by this repository; the configured `/cmd_vel` path targets Isaac Sim.
 
 ---
 
@@ -123,7 +127,11 @@ Verify active topic rates and data across the Fast DDS bridge:
 | `/oak/depth` | 10 Hz simulation target | Renderer-derived depth image | `ros2 topic hz /oak/depth` |
 | `/clock` | During Play | Simulation time | `ros2 topic echo --once /clock` |
 | `/cmd_vel` $\to$ Articulation | Real-time | Joint motion on four wheel prims | Inspect Isaac Sim viewport |
-| `/tf` | During Play | Transforms; mapping mode gives `odom` $\to$ `base_link` to RTAB-Map | `ros2 run tf2_ros tf2_echo odom base_link` |
+| `/tf` | During Play | Transforms; mapping mode has `wheel_odometry` publish `odom` $\to$ `base_link` and RTAB-Map publish `map` $\to$ `odom` | `ros2 run tf2_ros tf2_echo odom base_link` |
+
+The topic list above is a quick check; it does not cover mode-specific owners,
+frames, optional outputs, or current acceptance limits. See the
+[published-interface catalog](docs/interfaces.md) before evaluating a stream.
 
 ### Visual Verification
 
@@ -157,7 +165,7 @@ For a guided walkthrough, explore the **[Onboarding Lessons](lessons/README.md)*
 ## Learner Feedback & Usability Log
 
 To ensure this repository serves as an effective learning resource, we tested the quickstart cold with student engineers and interns. Key improvements made from learner feedback:
-1. **Zero-Hardware Teleop:** Added the `teleop_twist_keyboard` command so developers without a physical gamepad can test motion immediately.
+1. **Controller access:** The launcher now checks selected WSL controller devices and container access. This repository does not install a keyboard teleop fallback; see the [remote controller guide](docs/setup/remote-controller.md) for supported input setup.
 2. **WSL Device Permissions:** Fixed `/dev/input/js0` permissions inside Docker containers on Windows/WSL 2 to eliminate joystick bind errors.
 3. **Isaac Sim Play Cue:** Clarified that Isaac Sim's timeline must be running (**Play** button active) for Action Graph subscribers to receive commands.
 
@@ -168,7 +176,7 @@ To ensure this repository serves as an effective learning resource, we tested th
 | Symptom | First Check | Resolution |
 | :--- | :--- | :--- |
 | **Rover does not move on `/cmd_vel`** | Isaac Sim is paused | Click **Play** in Isaac Sim; confirm `ROS_DOMAIN_ID=0` matches across host and Docker. |
-| **No gamepad detected** | WSL 2 `/dev/input/js0` missing | Run the keyboard teleop fallback: `ros2 run teleop_twist_keyboard teleop_twist_keyboard`. |
+| **No gamepad detected** | WSL 2 controller node missing | Run `start_rover_all.ps1 -Mode Diagnostics`, then follow [remote controller setup](docs/setup/remote-controller.md); this repository does not install keyboard teleop. |
 | **Lidar `/scan` topic empty** | Sensor Action Graph disabled | Inspect `/jackal/ActionGraph` in Isaac Sim and verify `LiDARGraph` is enabled. |
 | **Images absent or wrong** | Camera render product uncomposed | Check OAK camera prim `/jackal/base_link/DM9098Pro_enclosure/OAK_D_Pro_RGB` and the 640×400 `/ActionGraph` render product. |
 

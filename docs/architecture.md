@@ -3,17 +3,23 @@
 The saved USD stage is the center of the simulation. It composes the LunaLab environment, terrain, local Jackal asset, physics scene, cameras, lidar, render products, lights, and OmniGraph Action Graphs. The Windows launcher selects a stage and prepares ROS; it does not regenerate the robot or its graphs. WSL/Docker runs joystick acquisition and Joy-to-Twist conversion. Sand mode adds a runtime that changes terrain tile geometry while Isaac Sim plays.
 
 ```text
-Windows USB controller                 Isaac Sim on Windows
-       │                                     ↑ /cmd_vel (ROS 2 Bridge)
-       ▼                                     │
+Windows USB controller                     Isaac Sim on Windows
+       │                                          ↑ /cmd_vel (ROS 2 Bridge)
+       ▼                                          │
 usbipd → WSL /dev/input/jsN → Docker ROS 2 Humble
-                         /joy → teleop_publisher
-
-USD stage: LunaLab + terrain + Jackal + camera + lidar + physics + graphs
-       ├─ wheel contact and rover motion
-       ├─ optional sand tile deformation
-       └─ image, depth, scan, TF, odometry, clock → ROS 2
+                         /joy → teleop_publisher  │
+                                                  │
+USD stage: LunaLab + terrain + Jackal + sensors + physics + graphs
+       ├─ wheel contact / optional sand tile deformation
+       ├─ RGB-D, scan, clock, pose and sensor TF → ROS 2
+       └─ mapping launch hook: articulation → /joint_states
+                                  ↓
+                     wheel_odometry → /odom + odom→base_link
 ```
+
+RTAB-Map consumes the RGB-D stream and wheel `/odom`, then publishes the live
+map and its `map → odom` correction. The current launch does not add a separate
+RGB-D visual-odometry node; see [the mapping requirement status](interfaces.md#acceptance-criteria-and-current-evidence).
 
 ## Source of truth by concern
 
@@ -29,6 +35,12 @@ USD stage: LunaLab + terrain + Jackal + camera + lidar + physics + graphs
 | WSL/Docker and Isaac startup | PowerShell, Compose, Python hook | `scripts/windows/`, `docker/`, `isaac/diagnostics/open_scene_on_start.py` | Use Diagnostics before Start; inspect process environment if Kit is already open |
 
 The YAML files record project settings and parity targets; some geometry and limits are authored in USD and must be checked there. There is no second project-owned graph or controller implementation outside the saved USD. `legacy/archived_scripts/` and the adjacent source archive preserve older approaches; they are not launch dependencies.
+
+For the runtime data contract, see [Published interfaces](interfaces.md): it
+records each ROS publisher/subscriber, purpose, launch mode, source file, and
+acceptance result. In brief, the USD owns sensor and drive graphs, the mapping
+launcher adds wheel joint states in memory, ROS nodes own teleop/mapping/Nav2,
+and the evaluation scripts produce PLY/JSON/PNG artifacts.
 
 ## Scene and runtime boundaries
 

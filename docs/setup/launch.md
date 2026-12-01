@@ -2,6 +2,11 @@
 
 The teleop entry point is `scripts/windows/start_rover_all.ps1`, a short wrapper around `start_rover.ps1`. Visual SLAM and Nav2 use `scripts/windows/start_mapping.ps1`. Both use the simulation-only ROS container and, if needed, Isaac Sim; neither launches physical CAN/micro-ROS hardware. Use PowerShell from the repository root for the commands below.
 
+The [interface contract](../interfaces.md) shows which topics each mode
+publishes, the active owner, and the downstream consumers. Select one mode
+before launch: teleop owns `/cmd_vel` in the rover flow; Nav2 owns it in
+mapping mode.
+
 ## Choose a mode
 
 | Command | Result |
@@ -11,7 +16,7 @@ The teleop entry point is `scripts/windows/start_rover_all.ps1`, a short wrapper
 | `.\scripts\windows\start_rover_all.ps1 -SandDeformation` | Uses the generated sand derivative of the canonical scene with CPU physics and attaches live rut runtime when starting a fresh Kit process |
 | `.\scripts\windows\start_rover_all.ps1 -SandDeformation -NoOak` | Fast teleop: preserves driving, sand, lidar, TF, and clock while disabling OAK RGB/depth/CameraInfo publication |
 | `.\scripts\windows\start_rover_all.ps1 -SandDeformation -GpuPhysics` | Comparison run with GPU dynamics and GPU broadphase |
-| `.\scripts\windows\start_mapping.ps1` | Builds the ROS image and opens the canonical scene for RTAB-Map visual odometry and Nav2; no joystick required |
+| `.\scripts\windows\start_mapping.ps1` | Builds the ROS image and opens the canonical scene for wheel-odometry-backed RTAB-Map RGB-D SLAM and Nav2; no joystick required |
 | `.\scripts\windows\start_mapping.ps1 -NoNav2` | Same mapping launch without Nav2 |
 | `.\scripts\windows\stop_mapping.ps1` | Signals the mapping and Nav2 launch processes for a clean RTAB-Map database close |
 | `.\scripts\windows\stop_rover.ps1` | Signals this project's Joy/teleop processes; keeps container and Isaac Sim open |
@@ -22,7 +27,7 @@ The canonical scene authors CPU dynamics with MBP broadphase, so directly openin
 
 On a fresh launch, the helper sets the OAK sensor rate to 10 Hz by default (`ROVER_OAK_TICK_RATE_HZ` can set another positive rate; `0` keeps the scene's saved cadence). The rover scenes deactivate the imported standalone drive graph in their USD layers, so direct scene opens and script launches use the same single controller. For fast teleop, `-NoOak` or `ROVER_OAK_ENABLED=0` disables the OAK render and ROS image graph for that launch. Re-enable it for RGB, depth, or CameraInfo work. The [performance analysis](../performance-analysis.md) measured about 40–45 FPS in the full GUI with OAK active versus 58–62 FPS with its graph off while idle, and 56 FPS while driving with shallow ruts. The fast mode does not yet meet a sustained 60 FPS target.
 
-Mapping uses a fresh Kit process and a separate ROS launch. `-VisualOdom` leaves Isaac's `/clock` and sensors active, moves its pose-derived odometry to `/sim/ground_truth/odom`, and disables Isaac's raw `odom → base_link` TF so RTAB-Map can publish it. `start_mapping.ps1` also avoids starting teleop, since Nav2 owns `/cmd_vel` in that mode. See the [mapping guide](../mapping.md) for launch, validation, waypoints, and exports.
+Mapping uses a fresh Kit process and a separate ROS launch. `-VisualOdom` leaves Isaac's `/clock` and sensors active, moves its pose-derived odometry to `/sim/ground_truth/odom`, and disables Isaac's raw `odom → base_link` TF so the wheel encoder node can publish it. `start_mapping.ps1` also avoids starting teleop, since Nav2 owns `/cmd_vel` in that mode. The current ROS launch does not start a separate RGB-D visual-odometry node; see the [mapping guide](../mapping.md) for the implemented path, this requirement gap, validation, waypoints, and exports.
 
 ## Start sequence and what each check proves
 
