@@ -47,15 +47,15 @@ Open another terminal and verify live sensor publication:
 # Check lidar scan rate (10 Hz configured target; measure the delivered rate)
 ros2 topic hz /scan
 
-# Check RGB camera rate (10 Hz configured target; measured WSL sample was 2.26 Hz)
+# Check RGB camera rate (10 Hz simulation-time target; latest WSL capture was 1.20 Hz wall time)
 ros2 topic hz /oak/rgb/image_raw
 ```
 
 These commands measure wall-clock delivery, which may differ from simulation
 time when Kit is not running at real time. Exact depth/CameraInfo timestamp
-pairing passed for received frames, but 10 Hz end-to-end camera cadence remains
-open. The [camera probe](../scripts/linux/check_camera_sync.py) reports both
-rates and exact pairs.
+pairing passed for received depth frames in a 60-second sample, but end-to-end
+image cadence remains open. The [camera probe](../scripts/linux/check_camera_sync.py)
+reports RGB/depth/CameraInfo rates, exact pairs, payload sizes, and `/clock` RTF.
 
 ---
 

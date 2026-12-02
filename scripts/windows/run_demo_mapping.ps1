@@ -35,6 +35,14 @@ if ($LASTEXITCODE -ne 0) {
 
 $rosEnv = 'source /opt/ros/humble/setup.bash && source /workspace/install/setup.bash'
 
+$existingMappingLaunches = @(& wsl.exe -d $distro --exec docker exec $container bash -lc 'ps -eo args= | grep -E "[r]os2 launch cometbot_control (mapping|navigation)\.launch\.py" || true')
+if ($LASTEXITCODE -ne 0) {
+    throw 'Could not check for existing mapping/navigation launches.'
+}
+if ($existingMappingLaunches.Count -gt 0) {
+    throw 'A mapping or navigation launch is already running in the container. Run stop_mapping.ps1 before starting another demo to avoid duplicate camera consumers and competing /cmd_vel publishers.'
+}
+
 function Start-DemoWindow([string]$Title, [string]$ContainerCmd, [string]$PostPsCmd = '') {
     $inner = "echo '=== $Title ==='; $rosEnv && $ContainerCmd"
     $b64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($inner))

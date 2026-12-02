@@ -96,12 +96,14 @@ ros2 run tf2_ros tf2_echo base_link oak_d_optical_frame
 `ros2 topic info` checks publishers; inspect messages, timestamps, and actual
 TF continuity before sending navigation goals. The standalone
 `python3 /opt/rover/scripts/check_camera_sync.py` compares `/oak/depth` with
-`/oak/depth/camera_info` using exact header stamps. The 10 Hz camera setting is
-a simulation-time target; the latest recorded 15-second Windows/WSL sample
-delivered 34 depth frames (2.26 Hz) and 222 depth CameraInfo messages. Every
-received depth stamp had an exact CameraInfo match. This does not meet the 10 Hz
-delivery target. RTAB-Map nevertheless generated a live occupancy grid and
-colored cloud; see the [acceptance record](acceptance-2026-12-01.md).
+`/oak/depth/camera_info` using exact header stamps and reports per-stream image
+payload sizes, throughput, RGB/depth rates, CameraInfo rates, and `/clock` RTF.
+The 10 Hz camera setting is a simulation-time target; a 60-second Windows/WSL
+sample delivered 101 depth frames (1.68 Hz wall time) and 954 depth CameraInfo
+messages. Every received depth stamp had an exact match. This rules out
+persistent timestamp skew while confirming the image-cadence issue. RTAB-Map
+nevertheless generated a live occupancy grid and colored cloud; see the
+[acceptance record](acceptance-2026-12-01.md).
 
 The current `mapping.launch.py` starts RGB-D synchronization, wheel encoder
 odometry, and the RTAB-Map SLAM node. It does **not** launch a separate

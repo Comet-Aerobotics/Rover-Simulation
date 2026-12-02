@@ -3,6 +3,11 @@ import math
 from typing import Sequence, Tuple
 
 
+def button_enabled(buttons: Sequence[int], button_index: int) -> bool:
+    """Return whether a configured deadman is pressed; unset or missing fails closed."""
+    return button_index >= 0 and button_index < len(buttons) and bool(buttons[button_index])
+
+
 def shape_pair(linear: float, angular: float, *, deadzone: float = 0.1,
                power: int = 3, enabled: bool = True) -> Tuple[float, float]:
     """Apply radial deadzone and odd-power shaping, preserving input sign."""

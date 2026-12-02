@@ -9,13 +9,14 @@ import os
 import asyncio
 import math
 from pathlib import Path
+import re
 import sys
 
 import omni.kit.app
 import omni.graph.core as og
 import omni.timeline
 import omni.usd
-from pxr import Sdf
+from pxr import Gf, Sdf
 
 
 scene_path = os.environ.get("AIAA_ROVER_SCENE")
@@ -37,6 +38,13 @@ visual_odom = os.environ.get("AIAA_ROVER_VISUAL_ODOM", "0") == "1"
 oak_tick_rate = float(os.environ.get("AIAA_ROVER_OAK_TICK_RATE_HZ", "10"))
 if not math.isfinite(oak_tick_rate) or oak_tick_rate < 0:
     raise ValueError("AIAA_ROVER_OAK_TICK_RATE_HZ must be nonnegative")
+oak_resolution = os.environ.get("AIAA_ROVER_OAK_RESOLUTION", "640x400")
+resolution_match = re.fullmatch(r"([1-9][0-9]{0,3})x([1-9][0-9]{0,3})", oak_resolution)
+if not resolution_match:
+    raise ValueError("AIAA_ROVER_OAK_RESOLUTION must be WIDTHxHEIGHT, with each dimension from 1 to 4096")
+oak_width, oak_height = (int(value) for value in resolution_match.groups())
+if oak_width > 4096 or oak_height > 4096:
+    raise ValueError("AIAA_ROVER_OAK_RESOLUTION dimensions must not exceed 4096")
 
 
 async def _configure_scene():
@@ -116,6 +124,30 @@ async def _configure_scene():
             camera.CreateAttribute("omni:sensor:tickRate", Sdf.ValueTypeNames.Float).Set(
                 oak_tick_rate)
             print(f"AIAA_OAK_TICK_RATE_HZ {oak_tick_rate:g}", flush=True)
+        if oak_enabled and camera.IsValid():
+            graph = stage.GetPrimAtPath("/ActionGraph")
+            if not graph.IsValid():
+                graph = stage.GetPrimAtPath("/CameraActionGraph")
+            render_product = stage.GetPrimAtPath(f"{graph.GetPath()}/CreateRP") if graph.IsValid() else None
+            if not render_product or not render_product.IsValid():
+                raise RuntimeError("OAK is enabled but its CreateRP render-product node is missing")
+            render_product.GetAttribute("inputs:width").Set(oak_width)
+            render_product.GetAttribute("inputs:height").Set(oak_height)
+
+            camera_size = camera.GetAttribute("omni:lensdistortion:opencvPinhole:imageSize")
+            previous_size = camera_size.Get()
+            if not previous_size or previous_size[0] <= 0 or previous_size[1] <= 0:
+                raise RuntimeError("OAK camera has no valid OpenCV pinhole imageSize")
+            scale_x = oak_width / float(previous_size[0])
+            scale_y = oak_height / float(previous_size[1])
+            for name, scale in (("fx", scale_x), ("cx", scale_x), ("fy", scale_y), ("cy", scale_y)):
+                intrinsic = camera.GetAttribute(f"omni:lensdistortion:opencvPinhole:{name}")
+                if not intrinsic:
+                    raise RuntimeError(f"OAK camera is missing OpenCV pinhole intrinsic {name}")
+                intrinsic.Set(float(intrinsic.Get()) * scale)
+            camera_size.Set(Gf.Vec2i(oak_width, oak_height))
+            print(f"AIAA_OAK_RESOLUTION {oak_width}x{oak_height}; intrinsics scaled to match",
+                  flush=True)
 
         physics_scene = stage.GetPrimAtPath("/physicsScene")
         gpu_dynamics = physics_scene.GetAttribute("physxScene:enableGPUDynamics")

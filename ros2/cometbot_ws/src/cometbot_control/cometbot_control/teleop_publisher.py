@@ -4,7 +4,7 @@ import rclpy
 from geometry_msgs.msg import Twist
 from rclpy.node import Node
 from sensor_msgs.msg import Joy
-from cometbot_control.mapping import joy_to_pair
+from cometbot_control.mapping import button_enabled, joy_to_pair
 
 class TeleopPublisher(Node):
     def __init__(self):
@@ -27,9 +27,14 @@ class TeleopPublisher(Node):
         frequency = float(self.get_parameter("cmd_vel_pub_frequency").value)
         if frequency <= 0: raise ValueError("cmd_vel_pub_frequency must be greater than zero")
         self._axes, self._buttons, self._last_joy_time = [], [], 0.0
-        self._linear_axes, self._angular_axes = [], []
+        self._linear_axes, self._linear_buttons = [], []
+        self._angular_axes = []
         self._linear_joy_time = self._angular_joy_time = 0.0
+        self._neutral_seen = False
         self._paired_sources = bool(self._linear_joy_topic and self._angular_joy_topic)
+        if self._enable_button_index < 0:
+            self.get_logger().warning(
+                "Teleop is disarmed: configure and verify enable_button_index before driving")
         if self._paired_sources:
             self.create_subscription(Joy, self._linear_joy_topic, self._linear_joy_callback, 10)
             self.create_subscription(Joy, self._angular_joy_topic, self._angular_joy_callback, 10)
@@ -44,14 +49,34 @@ class TeleopPublisher(Node):
     def _joy_callback(self, msg: Joy) -> None:
         self._axes, self._buttons = list(msg.axes), list(msg.buttons)
         self._last_joy_time = time.monotonic()
+        self._observe_neutral(self._axes, self._buttons)
 
     def _linear_joy_callback(self, msg: Joy) -> None:
         self._linear_axes = list(msg.axes)
+        self._linear_buttons = list(msg.buttons)
         self._linear_joy_time = time.monotonic()
+        self._observe_paired_neutral()
 
     def _angular_joy_callback(self, msg: Joy) -> None:
         self._angular_axes = list(msg.axes)
         self._angular_joy_time = time.monotonic()
+        self._observe_paired_neutral()
+
+    def _observe_neutral(self, axes, buttons) -> None:
+        if (self._linear_axis < len(axes) and self._angular_axis < len(axes)
+                and abs(axes[self._linear_axis]) <= self._deadzone
+                and abs(axes[self._angular_axis]) <= self._deadzone
+                and not button_enabled(buttons, self._enable_button_index)):
+            self._neutral_seen = True
+
+    def _observe_paired_neutral(self) -> None:
+        if (self._linear_axes and self._angular_axes
+                and self._linear_axis < len(self._linear_axes)
+                and self._angular_axis < len(self._angular_axes)
+                and abs(self._linear_axes[self._linear_axis]) <= self._deadzone
+                and abs(self._angular_axes[self._angular_axis]) <= self._deadzone
+                and not button_enabled(self._linear_buttons, self._enable_button_index)):
+            self._neutral_seen = True
 
     def _publish_twist(self) -> None:
         now = time.monotonic()
@@ -61,15 +86,23 @@ class TeleopPublisher(Node):
                             if fresh and self._linear_axis < len(self._linear_axes) else 0.0)
             angular_value = (self._angular_axes[self._angular_axis]
                              if fresh and self._angular_axis < len(self._angular_axes) else 0.0)
-            linear, angular = joy_to_pair([linear_value, angular_value], [],
-                linear_axis=0, angular_axis=1, deadzone=self._deadzone,
-                power=self._power, enable_button_index=-1)
+            if (fresh and self._neutral_seen
+                    and button_enabled(self._linear_buttons, self._enable_button_index)):
+                linear, angular = joy_to_pair([linear_value, angular_value], [1],
+                    linear_axis=0, angular_axis=1, deadzone=self._deadzone,
+                    power=self._power, enable_button_index=0)
+            else:
+                linear = angular = 0.0
         else:
             fresh = now - self._last_joy_time < 0.5
-            linear, angular = joy_to_pair(self._axes if fresh else [], self._buttons,
-                linear_axis=self._linear_axis, angular_axis=self._angular_axis,
-                deadzone=self._deadzone, power=self._power,
-                enable_button_index=self._enable_button_index)
+            if (fresh and self._neutral_seen
+                    and button_enabled(self._buttons, self._enable_button_index)):
+                linear, angular = joy_to_pair(self._axes, [1],
+                    linear_axis=self._linear_axis, angular_axis=self._angular_axis,
+                    deadzone=self._deadzone, power=self._power,
+                    enable_button_index=0)
+            else:
+                linear = angular = 0.0
         msg = Twist()
         msg.linear.x, msg.angular.z = linear, angular
         self._publisher.publish(msg)

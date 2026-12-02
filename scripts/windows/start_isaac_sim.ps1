@@ -160,6 +160,12 @@ if (-not [double]::TryParse($oakTickRate, [Globalization.NumberStyles]::Float,
     throw 'ROVER_OAK_TICK_RATE_HZ must be a nonnegative number (0 keeps the saved camera cadence).'
 }
 $env:AIAA_ROVER_OAK_TICK_RATE_HZ = $oakTickRate
+$oakResolution = if ($env:ROVER_OAK_RESOLUTION) { $env:ROVER_OAK_RESOLUTION } else { '640x400' }
+if ($oakResolution -notmatch '^([1-9][0-9]{0,3})x([1-9][0-9]{0,3})$' -or
+        [int]$Matches[1] -gt 4096 -or [int]$Matches[2] -gt 4096) {
+    throw 'ROVER_OAK_RESOLUTION must be WIDTHxHEIGHT with each dimension from 1 to 4096.'
+}
+$env:AIAA_ROVER_OAK_RESOLUTION = $oakResolution
 $oakEnabled = -not ($NoOak -or $env:ROVER_OAK_ENABLED -eq '0')
 $env:AIAA_ROVER_OAK_ENABLED = if ($oakEnabled) { '1' } else { '0' }
 $env:AIAA_ROVER_VISUAL_ODOM = if ($VisualOdom) { '1' } else { '0' }
@@ -179,6 +185,9 @@ if (-not $oakEnabled) {
     Write-Host 'OAK RGB/depth render pipeline disabled for fast teleop.' -ForegroundColor Cyan
 } elseif ($parsedOakTickRate -gt 0) {
     Write-Host "OAK camera tick rate: $oakTickRate Hz." -ForegroundColor Cyan
+}
+if ($oakEnabled) {
+    Write-Host "OAK render resolution: $oakResolution." -ForegroundColor Cyan
 }
 if ($VisualOdom) {
     Write-Host 'RTAB-Map will own odom -> base_link; Isaac odometry moves to /sim/ground_truth/odom.' -ForegroundColor Cyan
@@ -251,6 +260,7 @@ try {
     Remove-Item Env:AIAA_ROVER_SAND_DEFORMATION -ErrorAction SilentlyContinue
     Remove-Item Env:AIAA_ROVER_CPU_PHYSICS -ErrorAction SilentlyContinue
     Remove-Item Env:AIAA_ROVER_OAK_TICK_RATE_HZ -ErrorAction SilentlyContinue
+    Remove-Item Env:AIAA_ROVER_OAK_RESOLUTION -ErrorAction SilentlyContinue
     Remove-Item Env:AIAA_ROVER_OAK_ENABLED -ErrorAction SilentlyContinue
     Remove-Item Env:AIAA_ROVER_VISUAL_ODOM -ErrorAction SilentlyContinue
     Remove-Item Env:AIAA_ROVER_HEADLESS -ErrorAction SilentlyContinue

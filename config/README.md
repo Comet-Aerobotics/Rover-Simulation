@@ -10,7 +10,7 @@ runtime check demonstrates that the configured behavior is actually active.
 | --- | --- | --- |
 | `terrain.yaml` | DEM paths, grid size/resolution, collision expectation, rut coefficients | `terrain/` and sand runtime read it; ground prim is still authored in USD |
 | `joy.yaml` | Driver deadzone, repeat rate, device defaults | ROS Joy node(s); launch overrides `device_id` with selected WSL `/dev/input/jsN` IDs |
-| `controller.yaml` | Axis indices, shaping, Twist rate, optional enable button | `teleop_publisher` reads it through `teleop.launch.py` |
+| `controller.yaml` | Axis indices, shaping, Twist rate, deadman index | Teleop stays disarmed until a verified deadman index is configured and pressed |
 | `ros.yaml` | Intended Humble/Fast DDS/domain 0 settings | Parity reference; actual container/Kit environment comes from Compose, `.env`, and launcher |
 | `simulation.yaml` | Scene path, stage scale, robot joints/geometry, camera topics | Documentation/parity record; USD is authoritative for active prim values |
 | `nav2.yaml` | Nav2 controllers, costmaps, footprint radius, speed limits | Loaded by `navigation.launch.py`; conservative targets need runtime acceptance |
