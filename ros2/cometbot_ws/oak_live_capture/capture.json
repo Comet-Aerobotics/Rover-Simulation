@@ -1,0 +1,33 @@
+{
+  "captured_at_local": "2026-12-01T21:36:03-06:00",
+  "streams": {
+    "rgb": {
+      "file": "rgb.png",
+      "frame_id": "oak_d_optical_frame",
+      "stamp": {
+        "sec": 152,
+        "nanosec": 600000000
+      },
+      "encoding": "rgb8",
+      "width": 320,
+      "height": 200,
+      "step": 960
+    },
+    "depth": {
+      "file": "depth.png",
+      "frame_id": "oak_d_optical_frame",
+      "stamp": {
+        "sec": 152,
+        "nanosec": 600000000
+      },
+      "encoding": "32FC1",
+      "width": 320,
+      "height": 200,
+      "step": 1280,
+      "finite_positive_pixels": 51635,
+      "depth_p05_m": 1.318678855895996,
+      "depth_p95_m": 5.118019104003906,
+      "visualization": "blue near to red far; invalid pixels black"
+    }
+  }
+}

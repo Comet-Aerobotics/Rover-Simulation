@@ -98,7 +98,8 @@ TF continuity before sending navigation goals. The standalone
 `python3 /opt/rover/scripts/check_camera_sync.py` compares `/oak/depth` with
 `/oak/depth/camera_info` using exact header stamps and reports per-stream image
 payload sizes, throughput, RGB/depth rates, CameraInfo rates, and `/clock` RTF.
-The 10 Hz camera setting is a simulation-time target; a 60-second Windows/WSL
+The 10 Hz camera setting is the project-configured simulation-time tick, not a
+user-confirmed acceptance requirement in the available record; a 60-second Windows/WSL
 sample delivered 101 depth frames (1.68 Hz wall time) and 954 depth CameraInfo
 messages. Every received depth stamp had an exact match. This rules out
 persistent timestamp skew while confirming the image-cadence issue. RTAB-Map

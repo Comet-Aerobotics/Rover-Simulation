@@ -1,0 +1,116 @@
+{
+  "captured_local_date": "2026-12-01",
+  "scene": "scenes/CAMERASYNCSSMOETIMES.usd",
+  "condition": "320x200; camera helpers enabled; stopped without saving after probes",
+  "topic_publishers": {
+    "/oak/rgb/image_raw": {
+      "count": 1,
+      "reliability": "RELIABLE"
+    },
+    "/oak/rgb/camera_info": {
+      "count": 1,
+      "reliability": "RELIABLE"
+    },
+    "/oak/depth": {
+      "count": 1,
+      "reliability": "RELIABLE"
+    },
+    "/oak/depth/camera_info": {
+      "count": 1,
+      "reliability": "RELIABLE"
+    }
+  },
+  "abba_subscriber_rtf": [
+    {
+      "phase": 1,
+      "image_subscribers": false,
+      "wall_s": 8.015,
+      "sim_s": 3.7,
+      "rtf": 0.462
+    },
+    {
+      "phase": 2,
+      "image_subscribers": true,
+      "wall_s": 8.034,
+      "sim_s": 1.267,
+      "rtf": 0.158
+    },
+    {
+      "phase": 3,
+      "image_subscribers": true,
+      "wall_s": 8.024,
+      "sim_s": 1.567,
+      "rtf": 0.195
+    },
+    {
+      "phase": 4,
+      "image_subscribers": false,
+      "wall_s": 8.016,
+      "sim_s": 3.133,
+      "rtf": 0.391
+    }
+  ],
+  "receive_time_sample": {
+    "wall_s": 15.025,
+    "warmup_s": 3.0,
+    "clock_sim_s": 2.4,
+    "rtf": 0.16,
+    "message_counts": {
+      "clock": 74,
+      "rgb_info": 25,
+      "depth_info": 25,
+      "rgb": 28,
+      "depth": 28
+    },
+    "stamp_ranges_sim_s": {
+      "clock": [
+        8.867,
+        11.267
+      ],
+      "rgb_info": [
+        8.8,
+        11.2
+      ],
+      "depth_info": [
+        8.8,
+        11.2
+      ],
+      "rgb": [
+        8.3,
+        11.0
+      ],
+      "depth": [
+        8.3,
+        11.0
+      ]
+    },
+    "matched_image_info_stamps": {
+      "rgb": 23,
+      "depth": 23,
+      "image_only_boundary_stamps_sim_s": [
+        8.3,
+        8.4,
+        8.5,
+        8.6,
+        8.7
+      ],
+      "info_only_boundary_stamps_sim_s": [
+        11.1,
+        11.2
+      ]
+    },
+    "camera_info_minus_same_stamp_image_receive_ms": {
+      "rgb": {
+        "median": -821.2,
+        "p10": -2268.0,
+        "p90": -586.1
+      },
+      "depth": {
+        "median": -1410.8,
+        "p10": -2727.4,
+        "p90": -1011.0
+      }
+    }
+  },
+  "interpretation": "The ABBA probe consistently measured lower RTF while image subscribers were active, though host/runtime variability remains. For overlapping header stamps, CameraInfo arrived earlier than the corresponding image in WSL; image delivery therefore lags the matching metadata. Most sampled header stamps still paired exactly, and unmatched stamps were at the capture-window boundaries. This supports render/publish delivery backlog, not a sustained header-stamp mismatch. The exact split among rendering, GPU readback, serialization, and DDS transport remains unisolated."
+}

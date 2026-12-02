@@ -123,8 +123,8 @@ Verify active topic rates and data across the Fast DDS bridge:
 | Stream / Topic | Expected Rate | Expected Data | Verification Command |
 | :--- | :--- | :--- | :--- |
 | `/scan` | 10 Hz sensor rotation target | 360° laser scan ranges (VLP-16) | `ros2 topic hz /scan` |
-| `/oak/rgb/image_raw` | 10 Hz simulation target | 640×400 raw color frames | `ros2 topic hz /oak/rgb/image_raw` |
-| `/oak/depth` | 10 Hz simulation target | Renderer-derived depth image | `ros2 topic hz /oak/depth` |
+| `/oak/rgb/image_raw` | 10 Hz configured simulation tick | 640×400 raw color frames | `ros2 topic hz /oak/rgb/image_raw` |
+| `/oak/depth` | 10 Hz configured simulation tick | Renderer-derived depth image | `ros2 topic hz /oak/depth` |
 | `/clock` | During Play | Simulation time | `ros2 topic echo --once /clock` |
 | `/cmd_vel` $\to$ Articulation | Real-time | Joint motion on four wheel prims | Inspect Isaac Sim viewport |
 | `/tf` | During Play | Transforms; mapping mode has `wheel_odometry` publish `odom` $\to$ `base_link` and RTAB-Map publish `map` $\to$ `odom` | `ros2 run tf2_ros tf2_echo odom base_link` |
