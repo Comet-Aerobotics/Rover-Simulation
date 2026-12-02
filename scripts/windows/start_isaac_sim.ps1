@@ -254,7 +254,19 @@ if ($mcpEnabled) {
 try {
     # Kit's --exec file parser splits paths at spaces even when quoted. The
     # no-space junction keeps the project itself in its original location.
-    Start-Process -FilePath $kitExe -ArgumentList $kitArgs -WorkingDirectory $IsaacRoot
+    if ($env:AIAA_CAPTURE_KIT_STDIO -eq '1') {
+        $captureDir = Join-Path $env:TEMP 'aiaa-isaac-stdio'
+        New-Item -ItemType Directory -Path $captureDir -Force | Out-Null
+        $captureStamp = Get-Date -Format 'yyyyMMdd_HHmmss'
+        $stdoutCapture = Join-Path $captureDir "kit_$captureStamp.stdout.log"
+        $stderrCapture = Join-Path $captureDir "kit_$captureStamp.stderr.log"
+        Start-Process -FilePath $kitExe -ArgumentList $kitArgs -WorkingDirectory $IsaacRoot `
+            -RedirectStandardOutput $stdoutCapture -RedirectStandardError $stderrCapture
+        Write-Host "Kit stdout capture: $stdoutCapture" -ForegroundColor Cyan
+        Write-Host "Kit stderr capture: $stderrCapture" -ForegroundColor Cyan
+    } else {
+        Start-Process -FilePath $kitExe -ArgumentList $kitArgs -WorkingDirectory $IsaacRoot
+    }
 } finally {
     Remove-Item Env:AIAA_ROVER_SCENE -ErrorAction SilentlyContinue
     Remove-Item Env:AIAA_ROVER_SAND_DEFORMATION -ErrorAction SilentlyContinue
@@ -268,4 +280,5 @@ try {
     Remove-Item Env:ROVER_DDS_LOCAL_IP -ErrorAction SilentlyContinue
     Remove-Item Env:FASTRTPS_DEFAULT_PROFILES_FILE -ErrorAction SilentlyContinue
     Remove-Item Env:FASTDDS_DEFAULT_PROFILES_FILE -ErrorAction SilentlyContinue
+    Remove-Item Env:AIAA_CAPTURE_KIT_STDIO -ErrorAction SilentlyContinue
 }
