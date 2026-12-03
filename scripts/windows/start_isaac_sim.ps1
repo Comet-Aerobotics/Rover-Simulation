@@ -9,6 +9,11 @@ param(
     [switch]$VisualOdom,
     [switch]$Headless,
     [switch]$Mcp,
+    [switch]$Tracy,
+    [string]$OakResolution,
+    [string]$OakTickRateHz,
+    [ValidateSet('MinimalTextured', 'RealTime')]
+    [string]$RenderMode,
     [string]$McpRoot,
     [ValidateSet('jazzy', 'humble')]
     [string]$RosDistro = 'humble'
@@ -104,9 +109,9 @@ $env:ROS_DISTRO = $RosDistro
 $env:RMW_IMPLEMENTATION = 'rmw_fastrtps_cpp'
 $env:ROS_DOMAIN_ID = if ($env:ROS_DOMAIN_ID) { $env:ROS_DOMAIN_ID } else { '0' }
 $env:isaac_sim_package_path = $IsaacRoot
-$ddsProfile = Join-Path $repo 'docker\fastdds_udp.xml'
+$ddsProfile = Join-Path $repo 'docker\fastdds_tcp_dynamic_windows.xml'
 if (-not (Test-Path -LiteralPath $ddsProfile -PathType Leaf)) {
-    throw "Fast DDS UDP profile not found: $ddsProfile"
+    throw "Fast DDS dynamic TCP profile not found: $ddsProfile"
 }
 $wslDistro = if ($env:WSL_DISTRO) { $env:WSL_DISTRO } else { 'Ubuntu' }
 $wslAddressOutput = @(& wsl.exe -d $wslDistro -- bash -lc 'hostname -I')
@@ -126,6 +131,7 @@ $ddsProfileText = [IO.File]::ReadAllText($ddsProfile).Replace('${ROVER_DDS_PEER_
 [IO.File]::WriteAllText($resolvedDdsProfile, $ddsProfileText, [Text.UTF8Encoding]::new($false))
 $env:FASTRTPS_DEFAULT_PROFILES_FILE = $resolvedDdsProfile
 $env:FASTDDS_DEFAULT_PROFILES_FILE = $resolvedDdsProfile
+Write-Host 'Fast DDS UDP discovery and dynamic TCP data transport enabled for this Isaac Sim process.' -ForegroundColor Cyan
 $pathEntries = @($env:PATH -split ';' | Where-Object { $_ -and $_ -ine $rosLib })
 $env:PATH = ($pathEntries + $rosLib) -join ';'
 
@@ -151,7 +157,7 @@ $env:AIAA_ROVER_SCENE = $Scene
 $sandEnabled = $SandDeformation -or $env:ROVER_SAND_DEFORMATION -eq '1'
 $env:AIAA_ROVER_SAND_DEFORMATION = if ($sandEnabled) { '1' } else { '0' }
 $env:AIAA_ROVER_CPU_PHYSICS = if ($cpuPhysicsEnabled) { '1' } else { '0' }
-$oakTickRate = if ($env:ROVER_OAK_TICK_RATE_HZ) { $env:ROVER_OAK_TICK_RATE_HZ } else { '10' }
+$oakTickRate = if ($OakTickRateHz) { $OakTickRateHz } elseif ($env:ROVER_OAK_TICK_RATE_HZ) { $env:ROVER_OAK_TICK_RATE_HZ } else { '30' }
 $parsedOakTickRate = 0.0
 if (-not [double]::TryParse($oakTickRate, [Globalization.NumberStyles]::Float,
         [Globalization.CultureInfo]::InvariantCulture, [ref]$parsedOakTickRate) -or
@@ -160,7 +166,7 @@ if (-not [double]::TryParse($oakTickRate, [Globalization.NumberStyles]::Float,
     throw 'ROVER_OAK_TICK_RATE_HZ must be a nonnegative number (0 keeps the saved camera cadence).'
 }
 $env:AIAA_ROVER_OAK_TICK_RATE_HZ = $oakTickRate
-$oakResolution = if ($env:ROVER_OAK_RESOLUTION) { $env:ROVER_OAK_RESOLUTION } else { '640x400' }
+$oakResolution = if ($OakResolution) { $OakResolution } elseif ($env:ROVER_OAK_RESOLUTION) { $env:ROVER_OAK_RESOLUTION } else { '1280x800' }
 if ($oakResolution -notmatch '^([1-9][0-9]{0,3})x([1-9][0-9]{0,3})$' -or
         [int]$Matches[1] -gt 4096 -or [int]$Matches[2] -gt 4096) {
     throw 'ROVER_OAK_RESOLUTION must be WIDTHxHEIGHT with each dimension from 1 to 4096.'
@@ -168,10 +174,18 @@ if ($oakResolution -notmatch '^([1-9][0-9]{0,3})x([1-9][0-9]{0,3})$' -or
 $env:AIAA_ROVER_OAK_RESOLUTION = $oakResolution
 $oakEnabled = -not ($NoOak -or $env:ROVER_OAK_ENABLED -eq '0')
 $env:AIAA_ROVER_OAK_ENABLED = if ($oakEnabled) { '1' } else { '0' }
+$selectedRenderMode = if ($RenderMode) { $RenderMode } elseif ($env:ROVER_RENDER_MODE) { $env:ROVER_RENDER_MODE } elseif ($oakEnabled) { 'MinimalTextured' } else { 'RealTime' }
+if ($selectedRenderMode -ieq 'MinimalTextured') { $selectedRenderMode = 'MinimalTextured' }
+elseif ($selectedRenderMode -ieq 'RealTime') { $selectedRenderMode = 'RealTime' }
+else {
+    throw 'ROVER_RENDER_MODE must be MinimalTextured or RealTime.'
+}
+$env:AIAA_ROVER_RENDER_MODE = $selectedRenderMode
 $env:AIAA_ROVER_VISUAL_ODOM = if ($VisualOdom) { '1' } else { '0' }
 $env:AIAA_ROVER_HEADLESS = if ($Headless) { '1' } else { '0' }
 Write-Host "Launching Isaac Sim with ROS $RosDistro / Fast DDS / domain $env:ROS_DOMAIN_ID" -ForegroundColor Cyan
-Write-Host "Fast DDS UDP interface: $env:ROVER_DDS_LOCAL_IP; discovery peer: WSL $env:ROVER_DDS_PEER_IP" -ForegroundColor Cyan
+Write-Host "Fast DDS discovery interface: $env:ROVER_DDS_LOCAL_IP; peer: WSL $env:ROVER_DDS_PEER_IP" -ForegroundColor Cyan
+Write-Host "RTX render mode: $selectedRenderMode." -ForegroundColor Cyan
 Write-Host "Opening scene: $Scene"
 if ($sandEnabled) {
     Write-Host 'Wheel-driven sand deformation enabled.' -ForegroundColor Cyan
@@ -198,6 +212,21 @@ if ($Headless) {
     Write-Host 'Headless mode (--no-window) enabled; timeline will auto-play.' -ForegroundColor Cyan
 }
 $kitArgs += @('--exec', "`"$openSceneScript`"")
+if ($Tracy) {
+    $kitArgs += @(
+        '--enable', 'omni.kit.profiler.tracy',
+        '--/profiler/enabled=true',
+        '--/app/profilerBackend=tracy',
+        '--/app/profileFromStart=true',
+        '--/profiler/gpu=true',
+        '--/profiler/gpu/tracyInject/enabled=true',
+        '--/app/profilerMask=1',
+        '--/profiler/channels/carb.tasking/enabled=false',
+        '--/profiler/channels/carb.events/enabled=false',
+        '--/plugins/carb.profiler-tracy.plugin/fibersAsThreads=false'
+    )
+    Write-Host 'Tracy profiling enabled from Kit startup.' -ForegroundColor Cyan
+}
 $mcpEnabled = $Mcp -or $env:ROVER_MCP_ENABLED -eq '1'
 if ($mcpEnabled) {
     if (-not $McpRoot) {
@@ -273,6 +302,7 @@ try {
     Remove-Item Env:AIAA_ROVER_CPU_PHYSICS -ErrorAction SilentlyContinue
     Remove-Item Env:AIAA_ROVER_OAK_TICK_RATE_HZ -ErrorAction SilentlyContinue
     Remove-Item Env:AIAA_ROVER_OAK_RESOLUTION -ErrorAction SilentlyContinue
+    Remove-Item Env:AIAA_ROVER_RENDER_MODE -ErrorAction SilentlyContinue
     Remove-Item Env:AIAA_ROVER_OAK_ENABLED -ErrorAction SilentlyContinue
     Remove-Item Env:AIAA_ROVER_VISUAL_ODOM -ErrorAction SilentlyContinue
     Remove-Item Env:AIAA_ROVER_HEADLESS -ErrorAction SilentlyContinue

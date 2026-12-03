@@ -12,15 +12,15 @@ services:
       ROS_DOMAIN_ID: ${ROS_DOMAIN_ID:-0}
       RMW_IMPLEMENTATION: rmw_fastrtps_cpp
       ROVER_CONFIG_DIR: /opt/rover/config
-      ROVER_DDS_PEER_IP: ${ROVER_DDS_PEER_IP:-172.24.128.1}
-      ROVER_DDS_LOCAL_IP: ${ROVER_DDS_LOCAL_IP:-172.24.139.60}
+      ROVER_DDS_PEER_IP: ${ROVER_DDS_PEER_IP:?Use a launcher to resolve the Windows DDS gateway}
+      ROVER_DDS_LOCAL_IP: ${ROVER_DDS_LOCAL_IP:?Use a launcher to resolve the WSL DDS address}
       FASTRTPS_DEFAULT_PROFILES_FILE: /tmp/fastdds.xml
       FASTDDS_DEFAULT_PROFILES_FILE: /tmp/fastdds.xml
     volumes:
       - ../ros2/cometbot_ws:/workspace
       - ../config:/opt/rover/config:ro
       - ../scripts/linux:/opt/rover/scripts:ro
-      - ../docker/fastdds.xml:/etc/rover/fastdds.xml:ro
+      - ../docker/fastdds_tcp_dynamic_wsl.xml:/etc/rover/fastdds.xml:ro
       - /dev/input:/dev/input:ro
     device_cgroup_rules:
       - "c 13:* r"

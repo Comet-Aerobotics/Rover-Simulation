@@ -22,6 +22,13 @@ and lidar Action Graphs publish observations of that composed stage. See the
 
 The placed rock colliders use `convexHull`; that is appropriate for coarse rigid obstacles but does not preserve every cavity in a render mesh. The ground itself uses `physics:approximation = none` for triangle-mesh contact. Do not apply a convex hull to the irregular ground: it can bridge depressions and make the rover appear to float. The saved stage also has collider-enabled doors, a pillar, a window wall, and `/World/Lab/Grills/SandWall/Cube_002`.
 
+A December 3 composed-stage audit counted 66 active Mesh prims and 1,681,077
+active mesh triangles. The ground contributes 650,000 vertices and 1,296,702
+triangles **within one Mesh prim**. Hiding its visual mesh barely changed the
+camera-slow result, so object count was not the measured 30 Hz camera
+bottleneck. See [performance analysis](performance-analysis.md) for the
+image-publisher, renderer, and Windows–WSL transport comparisons.
+
 The earlier invisible obstruction was traced to `/World/Lab/Lab/CurvedWall/Cube_003`, which the canonical composed stage marks inactive. Its source opinion remains recoverable. The separate SandWall collider was not the confirmed cause. If an obstacle reappears, identify its world-space location and collision status before disabling a larger group.
 
 ## Source asset map

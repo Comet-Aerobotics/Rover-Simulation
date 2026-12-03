@@ -45,13 +45,13 @@ class CameraGraphTests(unittest.TestCase):
 
     def test_detects_missing_rgb_render_product_connection(self):
         self.check_mutation(
-            lambda stage: stage.GetPrimAtPath("/ActionGraph/RGBHelper").GetAttribute("inputs:renderProductPath").SetConnections([]),
+            lambda stage: stage.GetPrimAtPath("/ActionGraph/RGBImageRaw_CameraHelper").GetAttribute("inputs:renderProductPath").SetConnections([]),
             "inputs:renderProductPath",
         )
 
     def test_detects_relative_depth_camera_info_topic(self):
         self.check_mutation(
-            lambda stage: stage.GetPrimAtPath("/ActionGraph/ros2_camera_info_helper").GetAttribute("inputs:topicName").Set("oak/camera_info"),
+            lambda stage: stage.GetPrimAtPath("/ActionGraph/DepthCameraInfo_CameraInfoHelper").GetAttribute("inputs:topicName").Set("oak/camera_info"),
             "inputs:topicName",
         )
 

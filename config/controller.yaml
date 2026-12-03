@@ -7,4 +7,4 @@ teleop_publisher:
     angular_axis: 3
     deadzone: 0.1
     joystick_power: 3
-    enable_button_index: -1 # configure an actual deadman button before enabling
+    enable_button_index: 0 # hold button 0 to drive; neutral axes are required first

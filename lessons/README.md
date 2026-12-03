@@ -8,7 +8,7 @@ A progressive, hands-on learning path for the AIAA Isaac Sim rover scene, its RO
 
 | Module | Title | Primary Objectives | Hands-On Exercise |
 | :--- | :--- | :--- | :--- |
-| **[Lesson 01](01_sim_environment.md)** | **OpenUSD & PhysX Stage Composition** | Understand USD prim hierarchies, GPU PhysX dynamics, and mass properties | Audit scene geometry & correct vehicle mass properties |
+| **[Lesson 01](01_sim_environment.md)** | **OpenUSD & PhysX Stage Composition** | Understand USD prim hierarchies, CPU/MBP physics in the current scene, and mass properties | Audit scene geometry & correct vehicle mass properties |
 | **[Lesson 02](02_ros2_teleop.md)** | **ROS 2 Bridging and Simulation Interfaces** | Learn Fast DDS, `/cmd_vel` ownership, wheel odometry, and sensor streams; physical CAN control is outside this project | Run teleop, inspect topics, and diagnose camera cadence/pairing |
 | **[Lesson 03](03_agentic_testing.md)** | **Offline Agentic Harness Prototype** | Distinguish deterministic mock tests from live Isaac/ROS acceptance | Run mock tasks and inspect their JSON report |
 

@@ -276,10 +276,12 @@ if($targetState -eq 'running'){
     throw "The running '$container' has active teleop nodes but cannot open the input devices. Stop this project's teleop nodes, then rerun Start to recreate the container with the attached controller."
   }
 }
-if($targetState -ne 'running' -or -not $containerHasJoystick){
+# Reconcile Compose on every Start: a running container can retain an old DDS
+# profile or IP after the Windows/WSL transport configuration changes.
+if($Mode -eq 'Start'){
   $linuxRepo=(& wsl.exe -d $distro --exec wslpath -a $repo).Trim()
   if($LASTEXITCODE -ne 0){throw 'Could not map the repository path into WSL.'}
-  $recreate=if($targetState -eq 'running'){' --force-recreate'}else{''}
+  $recreate=if($targetState -eq 'running' -and -not $containerHasJoystick){' --force-recreate'}else{''}
   $firstDeviceId=$selectedJoysticks[0].Id
   $secondDeviceId=if($selectedJoysticks.Count -gt 1){$selectedJoysticks[1].Id}else{$firstDeviceId}
   $ddsRoute=@(& wsl.exe -d $distro -- ip -4 route show default)

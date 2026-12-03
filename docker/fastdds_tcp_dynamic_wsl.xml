@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<dds xmlns="http://www.eprosima.com/XMLSchemas/fastRTPS_Profiles">
+  <profiles>
+    <transport_descriptors>
+      <transport_descriptor>
+        <transport_id>rover_discovery_udp</transport_id>
+        <type>UDPv4</type>
+        <maxInitialPeersRange>32</maxInitialPeersRange>
+        <interfaceWhiteList><address>${ROVER_DDS_LOCAL_IP}</address></interfaceWhiteList>
+      </transport_descriptor>
+      <transport_descriptor>
+        <transport_id>rover_data_tcp</transport_id>
+        <type>TCPv4</type>
+        <listening_ports><port>0</port></listening_ports>
+        <interfaceWhiteList><address>${ROVER_DDS_LOCAL_IP}</address></interfaceWhiteList>
+        <sendBufferSize>8388608</sendBufferSize>
+        <receiveBufferSize>8388608</receiveBufferSize>
+      </transport_descriptor>
+    </transport_descriptors>
+    <participant profile_name="rover_tcp_wsl" is_default_profile="true">
+      <rtps>
+        <userTransports>
+          <transport_id>rover_discovery_udp</transport_id>
+          <transport_id>rover_data_tcp</transport_id>
+        </userTransports>
+        <useBuiltinTransports>false</useBuiltinTransports>
+        <builtin>
+          <initialPeersList>
+            <locator><udpv4><address>${ROVER_DDS_PEER_IP}</address></udpv4></locator>
+            <locator><udpv4><address>${ROVER_DDS_LOCAL_IP}</address></udpv4></locator>
+          </initialPeersList>
+          <metatrafficUnicastLocatorList>
+            <locator><udpv4><address>${ROVER_DDS_LOCAL_IP}</address></udpv4></locator>
+          </metatrafficUnicastLocatorList>
+        </builtin>
+        <defaultUnicastLocatorList>
+          <locator><tcpv4><address>${ROVER_DDS_LOCAL_IP}</address><physical_port>0</physical_port><port>0</port></tcpv4></locator>
+        </defaultUnicastLocatorList>
+      </rtps>
+    </participant>
+  </profiles>
+</dds>

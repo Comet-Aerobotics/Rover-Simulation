@@ -9,6 +9,7 @@ Windows launch orchestration for Isaac Sim and WSL/Docker, including diagnostics
 - start_rover_all.ps1
 - start_rover.ps1
 - start_mapping.ps1
+- run_demo_mapping.ps1
 - stop_mapping.ps1
 - stop_rover.ps1
 
@@ -17,9 +18,10 @@ Windows launch orchestration for Isaac Sim and WSL/Docker, including diagnostics
 | Script | Runtime effect | Output/publisher consequence |
 | --- | --- | --- |
 | `start_rover_all.ps1` | Compatibility wrapper around `start_rover.ps1` | Same teleop mode; it does not publish a ROS topic itself. |
-| `start_rover.ps1` | Diagnostics or teleop startup; selects controller device(s), starts/reuses `aiaa_rover_dev`, Joy nodes, teleop node, and Isaac when needed | Teleop path creates `/joy` (or `/joy_left`, `/joy_right`) and `teleop_publisher` writes `/cmd_vel`. Isaac graphs must be playing to consume the command and publish sensors. |
+| `start_rover.ps1` | Diagnostics or teleop startup; selects controller device(s), reconciles `aiaa_rover_dev` with the current Compose/DDS profile, starts Joy and teleop nodes, and launches Isaac when needed | Teleop path creates `/joy` (or `/joy_left`, `/joy_right`) and `teleop_publisher` writes `/cmd_vel`. Isaac graphs must be playing to consume the command and publish sensors. |
 | `start_mapping.ps1` | Starts the mapping ROS launch and fresh canonical-scene Kit process with visual-odometry TF ownership | Isaac's pose estimate moves to `/sim/ground_truth/odom`; the launch hook creates `/joint_states`; `wheel_odometry` owns `/odom`; RTAB-Map/Nav2 run. No separate RGB-D VO node is currently launched. |
-| `start_isaac_sim.ps1` | Starts Kit with the selected ROS environment and scene hook | Configures saved Isaac publishers, scene-specific runtime mutations, OAK mode/rate, and sand helper; actual publishing starts at Play. |
+| `run_demo_mapping.ps1` | Starts the optional RTAB-Map/Nav2 demo windows after reconciling the rover container | Copies the container's rendered dynamic TCP DDS profile into the optional Foxglove bridge, avoiding the old UDP-only image path; checks for duplicate mapping launches. |
+| `start_isaac_sim.ps1` | Starts Kit with the selected ROS environment, dynamic TCP/UDP-discovery DDS profile, renderer, and scene hook | Defaults to 1280×800/30 Hz OAK and Minimal Textured rendering; `-RenderMode RealTime` selects full RTX appearance, `-Mcp` enables the sibling Isaac MCP extension, and `-NoOak` disables camera publication. Actual publishing starts at Play. |
 | `select_rover_scene.ps1` | Resolves the canonical or explicit scene path | Selects a USD only; it does not edit or publish data. |
 | `stop_mapping.ps1` | Stops mapping/Nav2 ROS launches and allows database close | Stops ROS map/cloud outputs; it does not stop or save Isaac. |
 | `stop_rover.ps1` | Stops this project's Joy/teleop nodes in the chosen container | Stops teleop `/cmd_vel`; leaves the container and Kit open. |
@@ -28,6 +30,10 @@ Windows launch orchestration for Isaac Sim and WSL/Docker, including diagnostics
 image and CameraInfo streams then stop, while drive, lidar, TF, and clock stay
 enabled. The [interface contract](../../docs/interfaces.md) defines the topic
 types and acceptance state for each launch mode.
+The normal camera/teleop launch passed a 30-second 1280×800 target probe at
+38.8 Kit FPS; a point-cloud consumer passed at 33.0 Kit FPS. See
+[performance analysis](../../docs/performance-analysis.md) for conditions and
+remaining mapping/sand limits.
 
 ## Simulation relevance
 These helpers make startup and diagnostics repeatable across the Windows host and WSL runtime.

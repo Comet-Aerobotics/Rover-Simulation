@@ -60,8 +60,8 @@ the [agentic harness limitations](../agentic/README.md).
 ### Experiment: Compare a Mass Candidate Safely
 * **Action**: Create a separate 60 kg candidate from the canonical scene. This does not change the maintained scene:
   ```powershell
-  py isaac/diagnostics/set_rover_mass.py --total-mass-kg 60 --output "scenes/in work/CAMERASYNCSSMOETIMES_60KG_CANDIDATE.usd"
-  py isaac/diagnostics/inspect_stage.py "scenes/in work/CAMERASYNCSSMOETIMES_60KG_CANDIDATE.usd"
+  py isaac/diagnostics/set_rover_mass.py --total-mass-kg 60 --output "work/CAMERASYNCSSMOETIMES_60KG_CANDIDATE.usd"
+  py isaac/diagnostics/inspect_stage.py "work/CAMERASYNCSSMOETIMES_60KG_CANDIDATE.usd"
   ```
 * **Prediction**: The helper should keep the four authored wheel masses and place the remaining mass on the base link. How does the candidate compare to the canonical 55 kg mass?
 * **Verify**: Check the printed base and total mass. Do not replace or promote the canonical USD based on this structural check alone; contact, handling, and load distribution need runtime review. The helper refuses to overwrite an existing candidate.

@@ -1,6 +1,6 @@
 # ROS 2 control and data flow
 
-ROS 2 Humble runs in `aiaa_rover_dev` under WSL/Docker. Isaac Sim runs on Windows with its ROS 2 Bridge. Both sides use Fast DDS (`rmw_fastrtps_cpp`) and normally domain 0. The container has host networking in WSL and bind-mounts `/dev/input`; a Windows USB controller must also appear as `/dev/input/jsN` in WSL and be readable in the container. The launcher passes selected numeric device IDs to the Joy launch. The current working tree also supports an optional two-device layout for a split controller; the previously confirmed drive used a single controller.
+ROS 2 Humble runs in `aiaa_rover_dev` under WSL/Docker. Isaac Sim runs on Windows with its ROS 2 Bridge. Both sides use Fast DDS (`rmw_fastrtps_cpp`) and normally domain 0. The default profiles use UDP discovery and dynamic TCP data transport so full-size camera images can cross Windows–WSL without the earlier UDP loss. The container has host networking in WSL and bind-mounts `/dev/input`; a Windows USB controller must also appear as `/dev/input/jsN` in WSL and be readable in the container. The launcher passes selected numeric device IDs to the Joy launch. The current working tree also supports an optional two-device layout for a split controller; the previously confirmed drive used a single controller.
 
 See [Published interfaces](interfaces.md) for the authoritative topic/frame
 contract, why each stream exists, its implementation owner, and current
@@ -24,7 +24,7 @@ mapping launch hook → /joint_states → wheel_odometry → /odom + odom → ba
 | `/joy` | `sensor_msgs/msg/Joy` | Docker `joy_node` → `teleop_publisher` | Axis values change with the selected controller |
 | `/joy_left`, `/joy_right` | `sensor_msgs/msg/Joy` | Optional paired Joy nodes → `teleop_publisher` | Both devices must be fresh; left axis 1 requests linear motion and right axis 0 requests turning in the current launch code |
 | `/cmd_vel` | `geometry_msgs/msg/Twist` | Teleop **or** Nav2 velocity smoother → Isaac drive graph | Run one command source at a time; verify subscriber and wheel response |
-| `/oak/rgb/image_raw` | `sensor_msgs/msg/Image` | Isaac OAK graph → ROS consumers | Frame content, 640 × 400 target, timestamps |
+| `/oak/rgb/image_raw` | `sensor_msgs/msg/Image` | Isaac OAK graph → ROS consumers | Frame content, 1280 × 800 acceptance target, timestamps |
 | `/oak/depth` | `sensor_msgs/msg/Image` | Isaac OAK graph → ROS consumers | Encoding, depth units, usable pixels |
 | `/oak/rgb/camera_info`, `/oak/depth/camera_info` | `sensor_msgs/msg/CameraInfo` | Isaac camera-info helpers | Frame ID and calibration match corresponding stream |
 | `/scan` | `sensor_msgs/msg/LaserScan` | Isaac lidar graph | Range data and frame ID, independent of viewport ray display |
@@ -69,7 +69,7 @@ against the visual-odometry requirement and explains how
 `/sim/ground_truth/odom` is retained as a reference. See
 [Visual SLAM, navigation, and terrain evaluation](mapping.md#wheel-encoder-odometry).
 
-To turn the OAK depth stream into a point cloud, use the rover ROS container image, which includes `depth_image_proc`, then run `ros2 launch cometbot_control pointcloud.launch.py` in a ROS-sourced Humble shell. Keep this node on Humble when Isaac Sim uses its bundled Humble bridge; launching the point-cloud node from the separate Ubuntu Jazzy distro on domain 0 produced repeated CDR buffer warnings. An already-running container keeps its old installed packages until it is updated or recreated. The launch maps `image_rect` to `/oak/depth`, the node's resolved `/camera_info` topic to `/oak/depth/camera_info`, and publishes `/oak/points`. This path produced a 640-column PointCloud2 in a live WSL test. From the repository root, run `python3 scripts/linux/check_camera_sync.py` to measure RGB/depth/CameraInfo wall rates, image stamp rates, exact timestamp pairs, payload sizes, and `/clock` RTF. It uses a 2-second subscriber warmup, requests reliable QoS for CameraInfo, and retains warmup CameraInfo plus a post-window drain for exact pairing when simulation RTF is low; those messages do not count toward the CameraInfo rate. Image subscribers default to sensor-data QoS; pass `--image-qos reliable` for a comparison. Use `--image-streams none`, `depth`, `rgb`, or `both` to isolate each receiving path while still recording CameraInfo and `/clock`. Set `--min-depth-hz` for a wall-time threshold and `--min-depth-stamp-hz 10` to enforce a 10 Hz simulation-time image-stamp threshold; the latter defaults to 0 (report only). Sustained camera delivery remains variable and below target in some runs.
+To turn the OAK depth stream into a point cloud, use the rover ROS container image, which includes `depth_image_proc`, then run `ros2 launch cometbot_control pointcloud.launch.py` in a ROS-sourced Humble shell. Do not leave an unneeded point-cloud node running in a second WSL distro: one stale `/oak/depth` subscriber caused major image-publish backpressure during the performance investigation. The launch maps `image_rect` to `/oak/depth`, the node's resolved `/camera_info` topic to `/oak/depth/camera_info`, and publishes `/oak/points`. From the repository root, run `python3 scripts/linux/check_camera_sync.py --seconds 30 --warmup-seconds 2 --target-profile` in the ROS container to measure RGB/depth wall rates, image-stamp rates, exact CameraInfo pairs, payload sizes, and `/clock` RTF against the 1280×800/30 Hz target. Image subscribers use sensor-data QoS by default; `--image-streams none`, `depth`, `rgb`, or `both` isolate receiving paths. The clean Minimal Textured teleop run passed; full mapping/RTAB-Map load still needs its own sustained check.
 
 ## Joystick-to-Twist mapping
 
@@ -82,13 +82,13 @@ To turn the OAK depth stream into a point cloud, use the rover ROS container ima
 | `deadzone` | 0.1 | `config/controller.yaml`; suppresses small combined stick movement |
 | `joystick_power` | 3 | `config/controller.yaml`; finer control near center |
 | `cmd_vel_pub_frequency` | 20 Hz | `config/controller.yaml`; repeated Twist output |
-| `enable_button_index` | -1 | `config/controller.yaml`; unset means teleop remains disarmed; configure only after verifying the controller's button order |
+| `enable_button_index` | 0 | `config/controller.yaml`; hold Stadia button 0 to drive after a neutral sample. Verified with live `/joy`, `/cmd_vel`, and `/odom` on December 2. |
 | `joy_node.deadzone` | 0.05 | `config/joy.yaml`; driver-side stick filtering before mapping |
 | `joy_node.autorepeat_rate` | 20 Hz | `config/joy.yaml`; repeated Joy samples |
 | `ROS_DOMAIN_ID` | 0 by default | `.env`, `config/ros.yaml`, Compose and Isaac launcher must agree |
 | Middleware | `rmw_fastrtps_cpp` | Docker and Isaac startup select Fast DDS |
 
-The mapping output is a requested velocity pair; actual rover speed depends on the saved graph, wheel contact, physics, and terrain. The additional saved drive graph has different wheel geometry, so do not infer physical speed from the normalized joystick value without a drive test.
+The mapping output is a requested velocity pair; actual rover speed depends on the saved graph, wheel contact, physics, and terrain. In the December 2 single-controller test, button 0 with forward/reverse stick input produced nonzero `/cmd_vel`, and rover odometry moved forward from x=0.562 m to 1.522 m, then reversed to -0.265 m. Releasing the button produced zero `/cmd_vel`. The rover coasted roughly 0.32 m during one two-second wall-time zero-command hold after a full-speed input, while simulation was running slowly; establish a safe stopping limit before precision driving. The optional paired-controller layout has not received this physical test.
 
 ## Runtime ownership and commands
 
@@ -112,7 +112,7 @@ ros2 topic echo --once /joy
 ros2 topic echo --once /cmd_vel
 ```
 
-Run the `echo` commands while Isaac is playing and the controller is safely operated. A successful user test already established single-controller motion in the open 55 kg candidate and sensors reached WSL in that session. The new paired-controller path has not yet had the same end-to-end check. A later launcher run showed zero Isaac `/cmd_vel` subscribers while an existing Kit process retained its prior environment. Treat each launch as a new check: an already-running Kit process will not inherit a new ROS domain or middleware setting. Do not change firewall or DDS peers solely because a topic name exists. The reviewed Fast DDS profile deliberately has no fixed `10.255.255.254` peer.
+Run the `echo` commands while Isaac is playing and the controller is safely operated. A physical Stadia button-0 forward/reverse test moved the canonical rover, and the December 3 camera session showed one `/joy` publisher/subscriber and one `/cmd_vel` publisher/Isaac subscriber. The paired-controller path has not had the same physical end-to-end check. An already-running Kit process does not inherit a new ROS domain, renderer, or DDS profile; restart it when testing those settings. A topic name alone is not evidence of command delivery. The dynamic TCP profiles resolve the current Windows and WSL addresses at launch, rather than retaining a fixed old peer.
 
 ## If a link fails
 

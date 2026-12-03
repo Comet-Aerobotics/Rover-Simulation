@@ -43,9 +43,19 @@ def validate(scene: Path, *, local_jackal: bool = False,
     sub = node(g+"/ros2_subscribe_twist", "isaacsim.ros2.bridge.ROS2SubscribeTwist")
     value(sub, "inputs:topicName", "/cmd_vel")
     scale = node(g+"/scale_to_from_stage_units", "isaacsim.core.nodes.OgnIsaacScaleToFromStageUnit")
-    connection(scale, "inputs:value", g+"/ros2_subscribe_twist.outputs:linearVelocity")
     linear = node(g+"/break_3_vector_01", "omni.graph.nodes.BreakVector3")
-    connection(linear, "inputs:tuple", g+"/scale_to_from_stage_units.outputs:result")
+    linear_input = ([str(x) for x in linear.GetAttribute("inputs:tuple").GetConnections()]
+                    if linear is not None else [])
+    scaled_input = g+"/scale_to_from_stage_units.outputs:result"
+    direct_input = g+"/ros2_subscribe_twist.outputs:linearVelocity"
+    if linear_input == [scaled_input]:
+        connection(scale, "inputs:value", direct_input)
+        value(scale, "inputs:conversion", "toStage")
+    elif linear_input == [direct_input]:
+        if abs(UsdGeom.GetStageMetersPerUnit(stage) - 1.0) > 1e-9:
+            issues.append("Direct Twist linear velocity requires 1 meter per stage unit")
+    else:
+        issues.append(f"{g}/break_3_vector_01.inputs:tuple: unexpected connection {linear_input}")
     angular = node(g+"/break_3_vector", "omni.graph.nodes.BreakVector3")
     connection(angular, "inputs:tuple", g+"/ros2_subscribe_twist.outputs:angularVelocity")
     diff = node(g+"/differential_controller", "isaacsim.robot.wheeled_robots.DifferentialController")
@@ -53,6 +63,8 @@ def validate(scene: Path, *, local_jackal: bool = False,
     value(diff, "inputs:wheelDistance", 0.3755)
     connection(diff, "inputs:linearVelocity", g+"/break_3_vector_01.outputs:x")
     connection(diff, "inputs:angularVelocity", g+"/break_3_vector.outputs:z")
+    connection(diff, "inputs:execIn", g+"/ros2_subscribe_twist.outputs:execOut")
+    connection(diff, "inputs:dt", g+"/on_playback_tick.outputs:deltaSeconds")
     expected_joints = (["front_left_wheel", "front_right_wheel", "rear_left_wheel", "rear_right_wheel"]
                        if local_jackal else
                        ["front_left_wheel_joint", "front_right_wheel_joint",
@@ -83,7 +95,10 @@ def validate(scene: Path, *, local_jackal: bool = False,
     tick=node(cam+"/OnTick", "omni.graph.action.OnTick")
     value(tick,"inputs:onlyPlayback",True)
     rp=node(cam+"/CreateRP","isaacsim.core.nodes.IsaacCreateRenderProduct")
-    value(rp,"inputs:width",640); value(rp,"inputs:height",400)
+    width = rp.GetAttribute("inputs:width").Get() if rp else None
+    height = rp.GetAttribute("inputs:height").Get() if rp else None
+    if not isinstance(width, int) or not isinstance(height, int) or width <= 0 or height <= 0:
+        issues.append(f"Invalid camera render product resolution: {width}x{height}")
     connection(rp,"inputs:execIn",cam+"/OnTick.outputs:tick")
     camera_path = "/jackal/base_link/DM9098Pro_enclosure/OAK_D_Pro_RGB"
     if rp:
@@ -107,16 +122,16 @@ def validate(scene: Path, *, local_jackal: bool = False,
         clipping = UsdGeom.Camera(camera).GetClippingRangeAttr().Get()
         if not clipping or not 0 < clipping[0] <= 0.1 or clipping[1] <= clipping[0]:
             issues.append(f"Invalid camera clipping range: {clipping}")
-    depth=node(cam+"/CamHelper","isaacsim.ros2.bridge.ROS2CameraHelper")
+    depth=node(cam+"/Depth_CameraHelper","isaacsim.ros2.bridge.ROS2CameraHelper")
     value(depth,"inputs:topicName","/oak/depth"); value(depth,"inputs:type","depth")
     value(depth,"inputs:frameId","oak_d_optical_frame")
-    rgb=node(cam+"/RGBHelper","isaacsim.ros2.bridge.ROS2CameraHelper")
+    rgb=node(cam+"/RGBImageRaw_CameraHelper","isaacsim.ros2.bridge.ROS2CameraHelper")
     value(rgb,"inputs:topicName","/oak/rgb/image_raw"); value(rgb,"inputs:type","rgb")
     value(rgb,"inputs:frameId","oak_d_optical_frame")
-    info=node(cam+"/ros2_camera_info_helper","isaacsim.ros2.bridge.ROS2CameraInfoHelper")
-    value(info,"inputs:topicName","/oak/camera_info")
+    info=node(cam+"/DepthCameraInfo_CameraInfoHelper","isaacsim.ros2.bridge.ROS2CameraInfoHelper")
+    value(info,"inputs:topicName","/oak/depth/camera_info")
     value(info,"inputs:frameId","oak_d_optical_frame")
-    rgb_info=node(cam+"/RGBInfoHelper","isaacsim.ros2.bridge.ROS2CameraInfoHelper")
+    rgb_info=node(cam+"/RGBCameraInfo_CameraInfoHelper","isaacsim.ros2.bridge.ROS2CameraInfoHelper")
     value(rgb_info,"inputs:topicName","/oak/rgb/camera_info")
     value(rgb_info,"inputs:frameId","oak_d_optical_frame")
     for helper in (depth, rgb, info, rgb_info):
@@ -131,9 +146,10 @@ def validate(scene: Path, *, local_jackal: bool = False,
         for schema in ("OmniSensorAPI", "OmniLensDistortionOpenCvPinholeAPI"):
             if schemas is None or schema not in schemas.GetAppliedItems():
                 issues.append(f"{camera_path} is missing {schema}")
-        value(camera, "omni:sensor:tickRate", 10.0)
+        value(camera, "omni:sensor:tickRate", 30.0)
         value(camera, "omni:lensdistortion:model", "opencvPinhole")
-        value(camera, "omni:lensdistortion:opencvPinhole:imageSize", Gf.Vec2i(640, 400))
+        if isinstance(width, int) and isinstance(height, int) and width > 0 and height > 0:
+            value(camera, "omni:lensdistortion:opencvPinhole:imageSize", Gf.Vec2i(width, height))
         for coefficient in ("s1", "s2", "s3", "s4"):
             value(camera, f"omni:lensdistortion:opencvPinhole:{coefficient}", 0.0)
     clock_g = "/jackal/ROS2_Graph/ClockGraph"
@@ -156,11 +172,13 @@ def validate(scene: Path, *, local_jackal: bool = False,
         value(pub_odom, "inputs:odomFrameId", "odom")
         value(pub_odom, "inputs:chassisFrameId", "base_link")
         pub_raw_tf = node(tf_g + "/ros2_publish_raw_transform_tree", "isaacsim.ros2.bridge.ROS2PublishRawTransformTree")
-        value(pub_raw_tf, "inputs:topicName", "/tf")
+        # The node's schema default resolves to /tf when no authored value is present.
+        if pub_raw_tf and pub_raw_tf.GetAttribute("inputs:topicName").Get() not in (None, "/tf"):
+            issues.append(f"{pub_raw_tf.GetPath()} publishes a nonstandard TF topic")
         value(pub_raw_tf, "inputs:parentFrameId", "odom")
         value(pub_raw_tf, "inputs:childFrameId", "base_link")
 
-    print(f"Scene: {scene}\nRover graph: /cmd_vel to differential controller to 2 articulation controllers\nCamera graph: 640x400 at 10 Hz, /oak/depth, /oak/rgb/image_raw, /oak/camera_info, /oak/rgb/camera_info\nClock/Odom: /clock, /odom, /tf (odom -> base_link)")
+    print(f"Scene: {scene}\nRover graph: /cmd_vel to differential controller to 2 articulation controllers\nCamera graph: {width}x{height} at 30 Hz, /oak/depth, /oak/rgb/image_raw, /oak/depth/camera_info, /oak/rgb/camera_info\nClock/Odom: /clock, /odom, /tf (odom -> base_link)")
     return issues
 
 

@@ -12,6 +12,7 @@ from pathlib import Path
 import re
 import sys
 
+import carb
 import omni.kit.app
 import omni.graph.core as og
 import omni.timeline
@@ -35,10 +36,13 @@ cpu_physics = physics_mode == "1"
 sand_deformation = os.environ.get("AIAA_ROVER_SAND_DEFORMATION") == "1"
 oak_enabled = os.environ.get("AIAA_ROVER_OAK_ENABLED", "1") != "0"
 visual_odom = os.environ.get("AIAA_ROVER_VISUAL_ODOM", "0") == "1"
-oak_tick_rate = float(os.environ.get("AIAA_ROVER_OAK_TICK_RATE_HZ", "10"))
+render_mode = os.environ.get("AIAA_ROVER_RENDER_MODE", "MinimalTextured")
+if render_mode not in ("MinimalTextured", "RealTime"):
+    raise ValueError("AIAA_ROVER_RENDER_MODE must be MinimalTextured or RealTime")
+oak_tick_rate = float(os.environ.get("AIAA_ROVER_OAK_TICK_RATE_HZ", "30"))
 if not math.isfinite(oak_tick_rate) or oak_tick_rate < 0:
     raise ValueError("AIAA_ROVER_OAK_TICK_RATE_HZ must be nonnegative")
-oak_resolution = os.environ.get("AIAA_ROVER_OAK_RESOLUTION", "640x400")
+oak_resolution = os.environ.get("AIAA_ROVER_OAK_RESOLUTION", "1280x800")
 resolution_match = re.fullmatch(r"([1-9][0-9]{0,3})x([1-9][0-9]{0,3})", oak_resolution)
 if not resolution_match:
     raise ValueError("AIAA_ROVER_OAK_RESOLUTION must be WIDTHxHEIGHT, with each dimension from 1 to 4096")
@@ -343,6 +347,15 @@ async def _configure_scene():
             camera_size.Set(Gf.Vec2i(oak_width, oak_height))
             print(f"AIAA_OAK_RESOLUTION {oak_width}x{oak_height}; intrinsics scaled to match",
                   flush=True)
+
+        renderer_settings = carb.settings.get_settings()
+        if render_mode == "MinimalTextured":
+            renderer_settings.set("/rtx/minimal/mode", 2)
+            renderer_settings.set("/rtx/rendermode", "MinimalRendering")
+        else:
+            renderer_settings.set("/rtx/minimal/mode", 0)
+            renderer_settings.set("/rtx/rendermode", "RealTimePathTracing")
+        print(f"AIAA_RENDER_MODE {render_mode}", flush=True)
 
         physics_scene = stage.GetPrimAtPath("/physicsScene")
         gpu_dynamics = physics_scene.GetAttribute("physxScene:enableGPUDynamics")

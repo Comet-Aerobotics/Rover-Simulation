@@ -10,9 +10,9 @@ runtime check demonstrates that the configured behavior is actually active.
 | --- | --- | --- |
 | `terrain.yaml` | DEM paths, grid size/resolution, collision expectation, rut coefficients | `terrain/` and sand runtime read it; ground prim is still authored in USD |
 | `joy.yaml` | Driver deadzone, repeat rate, device defaults | ROS Joy node(s); launch overrides `device_id` with selected WSL `/dev/input/jsN` IDs |
-| `controller.yaml` | Axis indices, shaping, Twist rate, deadman index | Teleop stays disarmed until a verified deadman index is configured and pressed |
+| `controller.yaml` | Axis indices, shaping, Twist rate, deadman index | Button 0 is configured as a hold-to-drive deadman; teleop also requires a neutral stick sample and fresh `/joy` data |
 | `ros.yaml` | Intended Humble/Fast DDS/domain 0 settings | Parity reference; actual container/Kit environment comes from Compose, `.env`, and launcher |
-| `simulation.yaml` | Scene path, stage scale, robot joints/geometry, camera topics | Documentation/parity record; USD is authoritative for active prim values |
+| `simulation.yaml` | Scene path, stage scale, robot joints/geometry, current camera settings, and 1280×800/30 Hz acceptance target | Documentation/parity record; USD and launcher are authoritative for active prim values, while `performance_targets` is a requirement to validate at runtime |
 | `nav2.yaml` | Nav2 controllers, costmaps, footprint radius, speed limits | Loaded by `navigation.launch.py`; conservative targets need runtime acceptance |
 | `waypoints.yaml` | W1→W2→W3 map poses | Loaded by `fixed_trajectory`; the current three map poses planned and completed in a live canonical-scene Nav2 run |
 

@@ -1,56 +1,91 @@
 # Known issues and validation status
 
-Reviewed 2026-12-02 against the saved scene, current working tree, and runtime probes. Historical observations are labeled. The canonical scene now uses the user's measured 55 kg total; headless drive and camera tests were run against that saved scene. Current scenario metrics are in the [acceptance record](acceptance-2026-12-01.md).
+Reviewed December 3, 2026 against the saved canonical scene and live
+Isaac Sim 6.1, ROS 2 Humble, and Windows–WSL probes. The
+[interface contract](interfaces.md) is the current topic and acceptance
+record; [performance analysis](performance-analysis.md) contains the camera
+measurements. The [December 1 acceptance record](acceptance-2026-12-01.md)
+is a dated snapshot of the older configuration.
 
-For the complete topic, frame, and artifact contract—including each source,
-consumer, and criterion—see [published interfaces](interfaces.md).
+## Current acceptance
 
-## Confirmed and actionable
-
-- **Uncommanded teleop from invalid Stadia HID state (motion stopped; hardware input remains unverified):** the active `/dev/input/js0` identified as `Google LLC Stadia Controller rev. A`, bound to `hid-generic` through `usb-vhci_hcd`. While the operator was not touching it, `/joy` reported axes 0–5 all `+1.0`, all buttons `0`; `/cmd_vel` was `linear.x=1.0`, `angular.z=1.0`. Evdev reports `ABS_X/Y/Z/RZ` current values of `0` despite valid ranges `[1,255]`, so the current values are outside the advertised range and are normalized by the joystick stack into endpoint values. The teleop publisher had no deadman configured. I stopped the publisher and sent repeated zero Twist commands; `/cmd_vel` now has no publishers and odometry twist is near zero. Teleop now requires a centered sample and an explicitly configured deadman before it can command motion. Re-enable only after the Stadia HID values and button order are verified. See [troubleshooting](troubleshooting.md) and [ROS 2](ros2.md#joystick-to-twist-mapping).
-
-- **Dedicated RGB-D visual odometry is not in the current mapping launch.** `mapping.launch.py` starts `rgbd_sync`, wheel encoder odometry, and RTAB-Map SLAM with wheel `/odom` as the odometry input. It does not launch `rtabmap_odom/rgbd_odometry` or produce a separate `/rtabmap/odom`. The live RGB-D SLAM/map path works, but a requirement for an independent visual-odometry estimate is not met. See [mapping](mapping.md) and [interface criteria](interfaces.md#acceptance-criteria-and-current-evidence).
-
-- **Full GUI remains below the 60 FPS driving target.** GPU dynamics against the detailed terrain caused the original roughly 16 FPS run. CPU physics, now the scene and launch default, plus a 10 Hz OAK setting and one drive graph bring powered headless sand to roughly 63–69 FPS, but full-GUI Kit measured about 40–45 FPS while playing with OAK enabled. Tracy showed the large camera-on/off gap includes a Play-time switch to fast timeline mode, which triples physics/graph updates per displayed frame. With scheduling matched, enabling OAK adds about 1.1–2.3 ms/frame. A camera-on, forced realtime trial drove, formed a rut, delivered RGB/depth/lidar, and measured 57.0 FPS. `-NoOak` keeps driving, sand, lidar, TF, and clock active for fast teleop while omitting OAK image/CameraInfo streams; neither mode consistently satisfies the 60 FPS target. See `docs/performance-analysis.md`.
-- **GUI timeline settings need a coherent-clock check.** The saved stage uses 24 time codes/s while the GUI timeline targets 60 FPS. With OAK active, Kit switched to fast playback and a 72 Hz loop limit at Play; the resulting simulation advanced faster than wall time. Forcing fast mode off raised the camera-on GUI result to about 57–58 FPS and preserved powered movement and sensor delivery in one trial. Validate physics time, wall time, `/clock`, image headers, and controller response together before making a persistent timing change. See `docs/performance-analysis.md`.
+- **Camera target: verified in teleop and with one point-cloud consumer.**
+  The saved scene has a 1280×800 render product, a 30 Hz camera tick, and
+  matching pinhole intrinsics. A clean Minimal Textured GUI/WSL run delivered
+  38.66 RGB and 38.63 depth images/s for 30 wall seconds, with 38.8 Kit FPS,
+  /clock real-time factor 1.286, and exact CameraInfo stamp pairing. A
+  separate 30-second run with one Humble depth_image_proc consumer delivered
+  32.93 images/s per stream, 33.03 Kit FPS, and RTF 1.097. Full RTAB-Map/Nav2,
+  live sand deformation, and long route driving have not had the same
+  sustained target check.
+- **Rendering fidelity is a tradeoff.** Minimal Textured is the measured
+  throughput default. Its captured frame showed textured terrain and rocks
+  with simplified lighting and a black sky. The full RTX Real-Time renderer
+  measured about 22 Kit FPS on an untouched fresh launch; switching modes
+  during playback sometimes raised it above the target, but that behavior
+  is not a validated startup configuration. Use the RealTime launcher option
+  when its appearance matters more than the measured throughput.
+- **Controller stopping and handling need calibration.** Holding Stadia
+  button 0 after a neutral stick sample enabled forward/reverse driving in a
+  physical test; release returned the requested Twist to zero. The teleop
+  node also zeros commands when Joy input is older than 0.5 seconds. An
+  earlier slow-simulation full-speed test coasted roughly 0.32 m during a
+  two-second wall-time zero-command hold. Set and retest an acceptable
+  stopping distance at real-time simulation speed before precision driving.
+  The optional split-controller layout has not had the same physical check.
+- **Dedicated RGB-D visual odometry is absent.** The mapping launch uses
+  wheel /odom with RGB-D data for RTAB-Map SLAM and map correction. It does
+  not start a separate rgbd_odometry node or publish a distinct visual
+  odometry estimate. See [mapping](mapping.md).
+- **Mapping, navigation, and sand remain scenario-specific checks.**
+  A prior headless canonical run produced a map and cloud and completed
+  W1→W2→W3, but Nav2 logged missed controller/planner rates and progress
+  recoveries. Sand rut shape, traction, and GUI handling are not calibrated
+  against measured soil and wheel loads. The current 1280×800 camera target
+  has not been validated while those full stacks run. See
+  [mapping](mapping.md), [terrain](terrain.md), and the dated
+  [acceptance record](acceptance-2026-12-01.md).
 
 ## Resolved or ruled out
 
-- **Depth and CameraInfo header desynchronization:** the original warning came from a consumer using `/camera_info` instead of `/oak/depth/camera_info`; a 60-second Windows-to-WSL capture paired all 101 depth frames exactly. A live Isaac graph audit confirmed the image and CameraInfo helpers use the same render-product trigger, and the extra depth CameraInfo-like helper in the USD is disabled. No sustained stamp offset or duplicate depth publisher was found. Sustained header-stamp pairing is verified: the latest receive-time audit found 23 shared exact stamps per stream; its unmatched stamps occurred at capture-window boundaries while image messages lagged CameraInfo at WSL arrival. The remaining concern is delivery latency, tracked below.
+- **Terrain object count:** the saved scene has 66 active Mesh prims, not
+  hundreds of thousands. Its terrain has 650,000 vertices and 1,296,702
+  triangles in one Mesh. Hiding the terrain visual barely improved the
+  earlier depth-slow condition. The current main camera bottleneck was in
+  rendering, image publication, and transport.
+- **Camera publication and Windows–WSL delivery:** an orphaned
+  depth_image_proc process in another WSL distro subscribed to /oak/depth
+  and added hidden backpressure. It was stopped. UDP delivery lost
+  full-size images across the host boundary; the normal launcher and
+  container now use matching dynamic TCP data transport with UDP discovery.
+  One intentional in-container point-cloud consumer passed the target.
+- **Short timeline:** the old saved end after 4.17 seconds caused playback
+  loops during probes. The canonical scene now saves a 24-hour range.
+  Extending the timeline alone did not cure the slow Real-Time renderer.
+- **Controller command path:** the saved drive Action Graph now connects
+  subscriber execution, linear and angular Twist components, and playback
+  delta time to the differential controller. The former stage-unit
+  conversion returned zero linear velocity. The imported standalone drive
+  graph remains inactive in the composed rover scene. The saved validator
+  reports zero graph issues, a physical Stadia test moved the rover, and a
+  later low-speed direct command moved odometry with the camera active.
+- **Image/CameraInfo timestamp mismatch:** the older warning involved a
+  consumer using /camera_info instead of /oak/depth/camera_info. Current
+  30-second RGB and depth probes paired every received image with its
+  CameraInfo stamp. CameraInfo can arrive before its same-stamp image; a
+  topic name or arrival order alone is not proof of timestamp skew.
+- **Duplicate ROS ownership and shutdown warnings:** the launch hook
+  deactivates the imported drive graph, routes TF through
+  IsaacComputeTransformTree without a duplicate base_link edge, uses the
+  bridge-owned ROS context for publishers, and disables the mapping-only
+  JointStateGraph in teleop. The project stop script targets its selected
+  container. The legacy cometbot_dev container may exist, but its Joy and
+  teleop processes must not compete on the same ROS domain.
+- **Mixed-distribution depth warnings:** a Jazzy point-cloud process on
+  Isaac Humble's domain produced CDR sequence warnings in earlier tests.
+  Run the project depth_image_proc launch in the Humble rover container.
 
-## Remaining acceptance, with a specific reason to check
-
-- **OAK camera load and delivery remain variable:** 640×400 previously measured 0.95 Hz depth and 1.50 Hz RGB wall-time at RTF 1.602; 320×200 earlier measured 4.25 Hz and 6.70 Hz wall-time at RTF 1.853. Across older no-mapping 320×200 runs, image stamp cadence ranged 2.56–4.67 Hz depth and 2.95–4.48 Hz RGB while CameraInfo stayed near the configured 10 Hz simulation-time tick; this rate is not established as a user-confirmed acceptance requirement. A prior matched image-helper A/B measured RTF 2.462 with both image helpers off versus 0.327 with both on. A fresh no-mapping one-at-a-time run at 320×200 measured RTF 2.333 with both helpers off, 0.130 with depth only, 0.190 with RGB only, and 0.093 with both. Received images paired exactly in those four windows; stamps remained below 10 Hz (depth 5.38 Hz alone, RGB 6.67 Hz alone, depth/RGB 6.00/7.14 Hz together). This identifies the image-helper render/publish path as the dominant load and depth as the costlier single stream in that sequence. With both helpers still active, a WSL probe with no image-topic subscriptions measured RTF 0.296; subscribing to both image topics reduced it to 0.058 in the adjacent window. A second no-reader/both-reader comparison using a temporary `Sensor Data` (best-effort) publisher profile measured RTF 0.158/0.077. Changing the image publisher from its default reliable QoS to best-effort therefore did not remove the reader-associated slowdown. Tracy recorded 29 image-worker publish zones averaging 316 ms and 32 `wait for previous publish` zones averaging 162 ms during camera-on playback; the multi-tick sensor render zone averaged 7.3 ms across 1,897 samples. The GPU was at 15–61% utilization, while one Kit thread used about one full CPU core. This points to image-publisher/readback scheduling plus downstream reader/transport work; the precise split still needs a no-reader Tracy trace. A best-effort depth-1 profile worsened RTF to 0.033 and yielded only 1 depth/3 RGB images in 10 seconds, so it was discarded. A final images-off repeat produced no ROS data after Kit stopped responding and was excluded. Isaac was relaunched from the saved USD; both image helpers are enabled at 320×200/10 Hz and default QoS, with no QoS experiment saved. A reversible 160×100 profile lifted RTF to 1.309 and image stamp rates to 6.36 Hz depth and 5.90 Hz RGB, but it reduces imagery below the selected mapping resolution; `.env` remains 320×200. The additional authored 640×480 render product was tested on/off without a repeatable effect; compression and socket-buffer trials likewise did not establish a fix. The 10 Hz value is the project-configured simulation-time tick, not a user-confirmed acceptance requirement in the available record; it is not consistently achieved. The latest direct WSL receiver A/B and image capture are in the [acceptance record](acceptance-2026-12-01.md) and [probe](../scripts/linux/check_camera_sync.py). A live 15-second receive-time audit found 23 exact image/CameraInfo stamp overlaps per stream, with unmatched stamps only at the capture boundaries. CameraInfo arrived a median 821 ms before same-stamp RGB and 1,411 ms before depth at RTF 0.160; each topic had one reliable publisher. An alternating no-image-reader/both-reader sample measured RTF 0.462/0.158/0.195/0.391. This points to image render/publish backlog and reader-associated load; it does not establish a sustained header-stamp mismatch or isolate the lower-level render/readback/serialization/DDS cause. See the receive-latency record in the acceptance doc. Installed Isaac Sim 6.1 source confirms a serial backpressure point: `OgnROS2PublishImage::publishImage` waits for the previous task or queue future before handling the next frame (`C:\isaac-sim\source\extensions\isaacsim.ros2.nodes\nodes\OgnROS2PublishImage.cpp:320-325`). `OgnROS2PublishCameraInfo` writes the timestamp and publishes directly. This explains why image data arrives after its same-stamp CameraInfo and why active image readers lower RTF. The image publisher wait is the concrete bottleneck; the costly part inside that publication (copy/readback versus DDS write) remains unresolved. No project-level setting found in the tested graph removes the wait; earlier QoS changes did not fix throughput, while reducing to 160×100 carries an unreviewed mapping-quality cost.
-- **Short-window CameraInfo boundary gaps are not a sustained timestamp mismatch:** the receive audit found 23 shared exact stamps per stream, with five image-only stamps at the beginning and two info-only stamps at the end of the 15-second window. A continuous mapping capture should still verify the consumer’s synchronizer tolerates the measured image arrival latency (median 0.82 s RGB and 1.41 s depth after same-stamp CameraInfo). See the [acceptance record](acceptance-2026-12-01.md).
-- **Nav2 controller cadence:** the same headless run reached the W1→W2→W3 goals successfully, but Nav2 logged missed planner/controller rates and several `Failed to make progress` recoveries before success. Tune speed, progress checks, and CPU/GUI load only after comparing a fresh map and trace.
-- **Sand calibration and GUI driving acceptance:** a fresh Windows→WSL `/cmd_vel` run in the 55 kg CPU sand scene moved 0.632 m during a 5 s wall-time pulse at 0.10 m/s and rebuilt two tiles to a maximum measured rut depth of 7.3 mm. This confirms the cross-host command, wheel motion, and live deformation path. Physical sinkage coefficients remain assumptions; measure soil strength and wheel loads, then compare a controlled rover run. A GUI/operator drive is also needed to judge visual appearance and handling. See the [acceptance record](acceptance-2026-12-01.md).
-- **Paired-controller physical acceptance and stop response:** both USB joystick nodes opened and produced `/joy_left` and `/joy_right`; a synthetic two-source probe produced the expected combined Twist `(0.512 m/s, -0.216 rad/s)` and fell to zero after the 0.5 s input timeout. WSL `/cmd_vel` pulses moved the simulated rover on normal terrain and sand. A 1.5 s zero-command hold produced 14.4 cm travel on normal terrain and 4.6–5.9 cm on subsequent sand pulses. Set a stop-distance limit, then repeat with a recorded simulation-to-wall-time ratio. The WSL paths report identical Stadia controller serial strings on separate USB ports, so a human must confirm left/right device assignment and test physical response. See the [acceptance record](acceptance-2026-12-01.md).
-- **Physical camera calibration remains open:** the initial dark RGB view was a scene-pose problem, not missing textures. At the original west-facing pose, Isaac's OAK optical-axis ray hit `/World/Lab/Lab/DoorWall/Plane_005` at 1.55 m; a 320×200 frame measured mean RGB `[34.76, 26.17, 14.46]` and 83.47% dark pixels. I changed the canonical `/jackal` start orientation 90° clockwise to face north, preserving the base position, and updated survey waypoints to move west around the rocks before continuing north parallel to the wall. The resulting live raycast reached terrain at 2.94 m, and a fresh 320×200 frame measured `[172.20, 171.09, 165.43]` and 16.67% dark pixels. The view is now open but contains a large foreground rock; the route needs a live post-maneuver review. A composed-USD audit verified all 32 populated texture references, including USDZ-embedded rock maps; seven unassigned Iron texture inputs are optional, so missing files are ruled out. The pinhole model scales consistently to 320×200 (`fx=fy≈398.46`, principal point `(160,100)`). Physical intrinsics and mount calibration still require OAK hardware/reference measurements. See the [acceptance record](acceptance-2026-12-01.md).
-- **Canonical handling and sustained contact:** setting the base mass to 53.092 kg plus four 0.477 kg wheels gives the requested 55 kg. With that saved mass, a headless CPU run accepted 0.5 m/s Twist, moved 1.392 m over 3 simulated seconds, and had nonzero wheel velocities. The fresh WSL-to-sand-scene run also moved 0.632 m at 0.10 m/s while generating a 7.3 mm rut. These resolve the missing mass and basic powered-motion issues. GUI handling, stop drift, tire/soil calibration, and prolonged contact stability remain open pending controlled traces and operator review.
-
-## Resolved or ruled out in the recorded configuration
-
-- **Canonical base mass left at zero:** the canonical root layer now authors 53.092 kg on `/jackal/base_link`; with four authored 0.477 kg wheels, the total is 55.000 kg, matching the user's measured rover mass. A headless CPU drive accepted 0.5 m/s Twist and moved 1.392 m over three simulated seconds. The geometry-derived center of mass and inertia remain unmeasured and are part of handling acceptance above.
-- **Windows/WSL DDS profile and camera wiring:** the launcher now appends the bundled ROS library directory to `PATH` as Isaac's Windows ROS 2 instructions specify; prepending it caused `rcutils.dll` dependency loading to fail and the ROS bridge to shut down. With the corrected path and live WSL/host-gateway peers, ROS 2 topics and RGB/depth/CameraInfo frames were visible from WSL. A WSL `depth_image_proc` subscriber received three 640×400 `/oak/points` clouds with 16-byte point steps. Sustained 10 Hz camera cadence remains open above.
-- **Saved camera graph wiring and metadata:** the scene names the depth CameraInfo topic `/oak/depth/camera_info` and includes the 640×400 pinhole model. An Isaac-local probe recorded 60/60 exact pairs; a fresh WSL probe recorded 34/34 exact depth/info pairs. These resolve the timestamp mismatch for frames received in the tested setup. The remaining question is why large images arrive far less often than CameraInfo under load, tracked above.
-- **Lidar viewport display setting:** `drawLines` and `drawPoints` were enabled in the shared Jackal asset, so the saved canonical scene inherits the fix. This does not certify the appearance of an already-open, unsaved Kit stage; reload it to inspect the overlay. `/scan` publication was independently observed.
-- **Cross-container stop-script scope:** `scripts/windows/stop_rover.ps1` now obtains PIDs from `docker top` for the selected container before sending signals. The earlier cross-container `pkill` behavior was removed; the intended Joy and teleop processes were restarted after the repair.
-- **Sand full-mesh update regression:** the previous live write to 650,000 visual vertices stopped powered travel and reduced camera delivery. The sand scene now renders and collides with the same small tiles. Headless powered travel and sensor delivery passed under CPU and GPU physics; GUI handling and soil calibration remain open above.
-- **Controller path and cross-host DDS:** in a tested 55 kg candidate session, WSL saw Isaac `/cmd_vel` subscribers and the user confirmed rover motion from the controller. A later launcher run with an already-running Kit process saw zero Isaac subscribers. The difference depends on the active Kit stage and ROS environment; do not infer a persistent firewall problem from either snapshot.
-- **Historical ROS sensor delivery:** `/scan`, `/tf`, `/oak_d/rgb/image_raw`, `/oak_d/depth`, and `/oak_d/rgb/camera_info` were advertised in WSL, and actual messages were received. The current canonical graph also produced its six sensor streams inside Isaac's Humble/Fast DDS probe. A separate probe used the wrong Isaac Python ROS environment and found no topics; that was a harness setup mismatch, not a project DDS finding.
-- **PoseTree, duplicate `/tf`, and invalid ROS node teardown warnings:** camera/lidar Xforms are not PhysX bodies, so the deprecated `ROS2PublishTransformTree` path logged `getObjectType eInvalid` before using USD transforms. Separately, targeting `/jackal` with `/jackal/base_link` as its parent expanded the articulation into a second `base_link` child, alongside raw `odom → base_link`. The launch hook routes TF calculation through `IsaacComputeTransformTree` and targets the articulation's individual rigid links except `base_link`. Graph-local ROS2Context connections caused `rcl_publisher_fini` to run with an invalid node pointer during Kit shutdown; the hook redirects those publishers to the bridge-owned default context. A fresh headless play/stop/close confirmed zero PoseTree `eInvalid`, duplicate `base_link`, or `rcl_publisher_fini` messages. `/tf` and `/odom` both carried the single `odom → base_link` edge during playback. These changes are launch-time edits; the saved USD is not required to contain them.
-- **JointState publisher startup error:** the teleop launch had an active `JointStateGraph/PublishJointState` node with no target prim or connected joint-state arrays. That graph is only needed by the mapping launch. The hook disables it in teleop and supplies the articulation target in mapping mode; the fresh teleop launch had no `JointStateGraph` error.
-- **CDR sequence warning from a mixed ROS 2 distribution point-cloud node:** Isaac's Humble Fast DDS deserializer logged `sequence size exceeds remaining buffer` when the WSL Jazzy `depth_image_proc/point_cloud_xyz_node` joined domain 0 and subscribed to `/oak/depth`. The message is generated by Humble's sequence-field deserializer in `isaacsim.ros2.core/humble/share/rosidl_typesupport_fastrtps_cpp/resource/msg__type_support.cpp.em`. A/B runtime checks isolated the point-cloud node: Humble Isaac with no point-cloud node logged none; adding the Jazzy node produced repeated lines; matching Isaac and the point-cloud node on Jazzy produced none. The project/default-compatible fix is to run `depth_image_proc` from the Humble environment (`ros2/cometbot_ws`'s `pointcloud.launch.py` or the WSL Humble installation), not the separate Ubuntu Jazzy environment. A matched Humble run published `/oak/points` at width 320 with zero CDR lines. Do not mix the Jazzy point-cloud node into Isaac's Humble DDS domain.
-- **Docker input access:** `aiaa_rover_dev` can open both `/dev/input/js0` and `/dev/input/event0`; Joy and teleop are running. The older stale bind-mount issue was repaired.
-- **Legacy container:** `cometbot_dev` is separate legacy work. Its mere presence is not a rover issue; check its current Joy/teleop processes before starting the new stack to avoid duplicates.
-- **Wall normal map:** the stale BlackPaint UI default was already corrected to an existing project texture.
-- **Wheel-controller limits:** the numeric limits look stage-scaled, but the user reports normal controller response. Do not retune them on the basis of their raw values alone.
-- **USDC crate warnings:** several older referenced assets emit 0.7.0 deprecation warnings in standalone `usd-core`, but the prior scenes composed and rendered in Isaac Sim 6.1. This is a future format-maintenance concern, not an observed runtime failure.
-- **Automatic node migration:** Isaac Sim 6.1 migrates old graph node types in memory and marks the stage unsaved. The saved graphs pass structural checks. Do not save the open stage solely to clear a migration marker; review any intended stage changes first.
-
-## Evidence and limits
-
-- In the prior candidate session, the open stage was identified from the Isaac Sim window title. The user verified rover motion and specified that the missing lidar feature was the viewport ray/point display. That candidate is no longer in the active scene directory.
-- The saved lidar is enabled, with a 360-degree horizontal field of view, and its `IsaacReadLidarBeams` output is connected to `ROS2PublishLaserScan`. The publisher uses the node's default `scan` topic name, observed live as `/scan`.
-- The earlier lidar display repair changed only `drawLines` and `drawPoints`. The November 10 performance edit changed only `rotationRate` from 0 to 10 under a separate semantic USD comparison. A headless powered run retained full 900-range `/scan` messages with a 0.1 s scan time. Rover scene layers now deactivate the imported standalone drive graph; the launch helper checks for accidental duplicate activation.
-- Computer Use access to the earlier Kit window was denied, so the updated ray/point display was verified in the saved composition, not visually in that viewport. The then-open stage was left untouched.
+Older referenced USDC assets may still emit crate-version deprecation
+warnings, and Isaac Sim may migrate graph nodes in memory and mark a stage
+unsaved. Review a proposed stage save instead of treating that marker as a
+reason to overwrite the canonical USD.

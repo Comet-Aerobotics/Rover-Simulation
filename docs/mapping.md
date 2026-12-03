@@ -98,13 +98,15 @@ TF continuity before sending navigation goals. The standalone
 `python3 /opt/rover/scripts/check_camera_sync.py` compares `/oak/depth` with
 `/oak/depth/camera_info` using exact header stamps and reports per-stream image
 payload sizes, throughput, RGB/depth rates, CameraInfo rates, and `/clock` RTF.
-The 10 Hz camera setting is the project-configured simulation-time tick, not a
-user-confirmed acceptance requirement in the available record; a 60-second Windows/WSL
-sample delivered 101 depth frames (1.68 Hz wall time) and 954 depth CameraInfo
-messages. Every received depth stamp had an exact match. This rules out
-persistent timestamp skew while confirming the image-cadence issue. RTAB-Map
-nevertheless generated a live occupancy grid and colored cloud; see the
-[acceptance record](acceptance-2026-12-01.md).
+The saved camera now targets 1280×800 at a 30 Hz simulation-time tick. A
+30-second GUI/WSL teleop run delivered 38.6 RGB/depth images per wall second
+with exact CameraInfo stamp matches; an additional `depth_image_proc`
+consumer sustained 32.93 images/s. These runs did not include RTAB-Map or
+Nav2. The older 60-second Windows/WSL run at the former 10 Hz setting
+delivered 101 depth frames (1.68 Hz wall time), all paired with CameraInfo;
+RTAB-Map nevertheless generated an occupancy grid and colored cloud. See the
+[dated acceptance record](acceptance-2026-12-01.md) and the current
+[performance analysis](performance-analysis.md).
 
 The current `mapping.launch.py` starts RGB-D synchronization, wheel encoder
 odometry, and the RTAB-Map SLAM node. It does **not** launch a separate
@@ -220,4 +222,6 @@ encoder `/odom`, `odom → base_link`, camera inputs, `/map`, and `/rtabmap/clou
 Nav2 activated and completed W1→W2→W3. A 2,034-point colored cloud was exported
 in the `map` frame. The ground-truth terrain PLY has no calibrated RGB, so color
 error is implemented conditionally but was not scored. The sustained camera
-cadence and GUI acceptance remain open; see [known issues](known-issues.md).
+cadence in the full mapping/Nav2 GUI workload remains open; the separate
+teleop and one-point-cloud-consumer checks met the new 30 Hz/1280×800 target.
+See [known issues](known-issues.md).

@@ -10,7 +10,7 @@ checks needed to judge rover motion.
 ## Motion path
 
 ```text
-/cmd_vel (linear.x, angular.z) → ROS2SubscribeTwist → stage-unit conversion
+/cmd_vel (linear.x, angular.z) → ROS2SubscribeTwist → BreakVector3
   → DifferentialController → IsaacArticulationController
   → four revolute wheel joints → contact with terrain and obstacles
 ```
@@ -25,7 +25,7 @@ checks needed to judge rover motion.
 | Imported standalone drive graph | `/jackal/ROS2_Graph/DriveGraph` | Kept active in the reusable Jackal asset, but inactive in composed rover scenes; it does not compete with the scene controller |
 | Wheel collision | Four cylinder colliders | Contact geometry is distinct from wheel render meshes |
 
-The intended drive graph's numerical acceleration and speed limits are stage-authored values that have not been calibrated as SI limits. Do not retune them just because they appear large; the historical 55 kg candidate was driven successfully, but canonical handling still needs acceptance. [Action Graphs](isaac/action-graph.md) lists the duplicate graph and audit procedure.
+The saved drive graph connects subscriber execution, direct linear velocity, angular velocity, and playback `deltaSeconds` to the differential controller. Direct linear velocity is correct at 1 meter per USD unit; the previous conversion node returned zero. A physical Stadia button-0 forward/reverse test moved the canonical rover, and a later 0.1 m/s probe moved odometry about 7 cm while the camera was active. The graph's numerical acceleration and speed limits have not been calibrated as SI limits; stopping distance and long route handling still need acceptance. [Action Graphs](isaac/action-graph.md) lists the graph and audit procedure.
 
 ## Mass and physics variants
 

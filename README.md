@@ -8,13 +8,15 @@ Sim 6.1 to ROS 2 Humble in WSL/Docker.
 * **One scene of record:** `scenes/CAMERASYNCSSMOETIMES.usd` contains the Jackal rover, 1 cm LunaLab terrain, sensors, physics, and ROS Action Graphs.
 * **Control:** Joystick teleop or Nav2 publishes `/cmd_vel` to the Isaac drive graph. Run only one command source at a time.
 * **Perception:** Isaac publishes rendered RGB and depth on `/oak/*`, VLP-16 LaserScan on `/scan`, and simulation time on `/clock`. The OAK depth is idealized renderer depth, not stereo matching.
-* **Mapping and navigation:** RTAB-Map RGB-D mapping, wheel-encoder `/odom`, Nav2, and the W1→W2→W3 waypoint runner completed a canonical-scene headless integration run. A distinct RTAB-Map visual-odometry node is not currently launched; camera cadence and Nav2 timing also need sustained acceptance.
+* **Mapping and navigation:** RTAB-Map RGB-D mapping, wheel-encoder `/odom`, Nav2, and the W1→W2→W3 waypoint runner completed a canonical-scene headless integration run. A distinct RTAB-Map visual-odometry node is not currently launched; the full mapping/Nav2 workload still needs sustained acceptance at the new 1280×800 camera setting.
 * **Terrain evaluation:** Export the composed terrain mesh and RTAB-Map cloud/mesh, then compare aligned overlap with Chamfer distance and elevation RMSE. RGB error is implemented conditionally, but the current reference terrain has no calibrated vertex colors.
 
 The [published interface contract](docs/interfaces.md) describes every current
 ROS topic, frame owner, export artifact, implementation path, and acceptance
 criterion. The [documentation index](docs/README.md) links the in-depth
 subsystem guides.
+Every commit must also update the [changelog](CHANGELOG.md) with the problem,
+affected service, fix, and verification; see [agent instructions](AGENTS.md).
 
 ---
 
@@ -118,13 +120,18 @@ To stop teleop nodes while leaving Isaac Sim open:
 
 ## Expected Results & Verification
 
-Verify active topic rates and data across the Fast DDS bridge:
+Verify active topic rates and data across the Fast DDS bridge. The canonical
+camera is configured for 30 Hz RGB and depth at 1280×800. A 30-second clean
+launch with the tested Minimal Textured renderer delivered 38.6 images/s per
+stream, 38.8 Isaac updates/s, and 1.286× real-time simulation. Full RTX
+Real-Time appearance remains available with `-RenderMode RealTime` but did not
+meet the target consistently from a fresh launch. See [performance analysis](docs/performance-analysis.md).
 
 | Stream / Topic | Expected Rate | Expected Data | Verification Command |
 | :--- | :--- | :--- | :--- |
 | `/scan` | 10 Hz sensor rotation target | 360° laser scan ranges (VLP-16) | `ros2 topic hz /scan` |
-| `/oak/rgb/image_raw` | 10 Hz configured simulation tick | 640×400 raw color frames | `ros2 topic hz /oak/rgb/image_raw` |
-| `/oak/depth` | 10 Hz configured simulation tick | Renderer-derived depth image | `ros2 topic hz /oak/depth` |
+| `/oak/rgb/image_raw` | 30 Hz wall delivery target | 1280×800 RGB image target | `ros2 topic hz /oak/rgb/image_raw` |
+| `/oak/depth` | 30 Hz wall delivery target | 1280×800 depth image target | `ros2 topic hz /oak/depth` |
 | `/clock` | During Play | Simulation time | `ros2 topic echo --once /clock` |
 | `/cmd_vel` $\to$ Articulation | Real-time | Joint motion on four wheel prims | Inspect Isaac Sim viewport |
 | `/tf` | During Play | Transforms; mapping mode has `wheel_odometry` publish `odom` $\to$ `base_link` and RTAB-Map publish `map` $\to$ `odom` | `ros2 run tf2_ros tf2_echo odom base_link` |
@@ -152,7 +159,7 @@ For a guided walkthrough, explore the **[Onboarding Lessons](lessons/README.md)*
 
 ### Quick Exercises
 1. **Drive Parameter Assertion:** Open `agentic/tasks/wheel_motion.py`, change `min_displacement_expected` from `0.15` to `2.0`, and run `py agentic/sitl_harness.py --task drive`. Observe how the test fails on iteration 1 and how the harness returns the displacement deficit to the model for self-healing.
-2. **Camera Desync Resolution:** In a ROS-sourced Humble shell, run `ros2 launch cometbot_control pointcloud.launch.py`, then `python3 scripts/linux/check_camera_sync.py` from the repository root to measure live depth and CameraInfo pairing. The agentic harness uses mock camera state by default and cannot verify this stream.
+2. **Camera Desync Resolution:** In a ROS-sourced Humble shell, run `ros2 launch cometbot_control pointcloud.launch.py`, then `python3 scripts/linux/check_camera_sync.py --seconds 30 --warmup-seconds 2 --target-profile` from the repository root to measure 1280×800 RGB/depth delivery, CameraInfo pairing, and `/clock` real-time factor. The agentic harness uses mock camera state by default and cannot verify this stream.
 
 ### Knowledge Check
 * *Why must the terrain collider use `physics:approximation = "none"` instead of a convex hull?*  
@@ -178,7 +185,7 @@ To ensure this repository serves as an effective learning resource, we tested th
 | **Rover does not move on `/cmd_vel`** | Isaac Sim is paused | Click **Play** in Isaac Sim; confirm `ROS_DOMAIN_ID=0` matches across host and Docker. |
 | **No gamepad detected** | WSL 2 controller node missing | Run `start_rover_all.ps1 -Mode Diagnostics`, then follow [remote controller setup](docs/setup/remote-controller.md); this repository does not install keyboard teleop. |
 | **Lidar `/scan` topic empty** | Sensor Action Graph disabled | Inspect `/jackal/ActionGraph` in Isaac Sim and verify `LiDARGraph` is enabled. |
-| **Images absent or wrong** | Camera render product uncomposed | Check OAK camera prim `/jackal/base_link/DM9098Pro_enclosure/OAK_D_Pro_RGB` and the 640×400 `/ActionGraph` render product. |
+| **Images absent or wrong** | Camera render product uncomposed | Check OAK camera prim `/jackal/base_link/DM9098Pro_enclosure/OAK_D_Pro_RGB` and the `/ActionGraph` render product against the active launch resolution; the acceptance target is 1280×800. |
 
 ---
 

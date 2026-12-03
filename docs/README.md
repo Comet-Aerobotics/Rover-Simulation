@@ -10,6 +10,9 @@ scripts in context.
 All current guides follow the [documentation conventions](documentation-conventions.md)
 for source ownership, runtime evidence, target versus measured performance,
 and the distinction between live and mock behavior.
+The root [changelog](../CHANGELOG.md) records each commit's task, affected
+service, problem, fix, and verification under the rule in
+[AGENTS.md](../AGENTS.md).
 
 | Guide | Questions it answers |
 | --- | --- |
@@ -28,6 +31,6 @@ and the distinction between live and mock behavior.
 | [Troubleshooting](troubleshooting.md) | What should be checked when a visible or ROS behavior fails? |
 | [Performance](performance-analysis.md) | Which costs were measured, under what conditions, and what remains to test? |
 | [Known issues](known-issues.md) | Which findings are confirmed, provisional, or awaiting GUI acceptance? |
-| [Acceptance record — 2026-12-01](acceptance-2026-12-01.md) | What did the current Windows/WSL camera, point-cloud, RGB, sand, and controller runs measure? |
+| [Acceptance record — 2026-12-01](acceptance-2026-12-01.md) | What did the earlier Windows/WSL camera, point-cloud, RGB, sand, and controller runs measure before the December 3 camera target update? |
 
 The [inventory](inventory.md), [migration notes](migration.md), and [source manifest](source-manifest.md) record provenance and earlier snapshots. Their dated observations should not override the current code, saved USD, or a fresh runtime check. Paths and parameter values in the subsystem guides were checked against this repository's current source and scene composition; a modified working scene can differ from the tracked canonical USD.

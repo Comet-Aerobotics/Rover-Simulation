@@ -37,7 +37,7 @@ py agentic/sitl_harness.py --task onboarding
 py agentic/sitl_harness.py --task camera
 ```
 
-The aliases above map to `wheel_motion`, `onboarding_audit`, and
+The accepted short aliases above map to `wheel_motion`, `onboarding_audit`, and
 `camera_sync`. Each task makes assertions against mock responses. The JSON
 report defaults to `work/sitl_test_report.json`; pass `--output-report` to
 choose another path. To check the harness code itself:

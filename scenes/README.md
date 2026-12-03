@@ -4,6 +4,12 @@
 truth for the rover, OAK camera, LunaLab terrain, lidar, and Action Graphs. The
 Windows scene picker selects it automatically even when generated derivatives
 are present. Record its revision and launch mode with every test result.
+It saves the 1280×800 OAK render product, 30 Hz camera tick, matching pinhole
+intrinsics, repaired drive graph, and a 24-hour playback range. The launcher
+selects Minimal Textured rendering and matched dynamic TCP camera transport;
+those process settings are not baked into the USD. See
+[performance analysis](../docs/performance-analysis.md) for the live target
+check and visual tradeoff.
 
 The scene authors Isaac-side publishers and the `/cmd_vel` subscriber graph.
 Mapping mode adds `/joint_states` and changes odometry ownership in memory via

@@ -66,10 +66,15 @@ def main():
     parser.add_argument("--max-info-ratio", type=float, default=1.5)
     parser.add_argument("--image-qos", choices=("sensor-data", "reliable"), default="sensor-data")
     parser.add_argument("--image-streams", choices=("none", "depth", "rgb", "both"), default="both")
+    parser.add_argument("--depth-topic", default="/oak/depth", help="Depth Image topic for transport probes")
+    parser.add_argument("--target-profile", action="store_true",
+                        help="Require 1280x800 RGB and depth at 30 Hz wall/stamp rate, exact pairs, and RTF >= 1")
     args = parser.parse_args()
     if (args.seconds <= 0 or args.warmup_seconds < 0 or args.drain_seconds < 0
             or args.min_depth_hz < 0 or args.min_depth_stamp_hz < 0):
         parser.error("seconds must be positive; warmup, drain, and minimum rates cannot be negative")
+    if args.target_profile and args.image_streams != "both":
+        parser.error("--target-profile requires --image-streams both")
 
     received = {key: [] for key in ("depth", "depth_info", "rgb", "rgb_info", "clock")}
 
@@ -108,7 +113,7 @@ def main():
     image_subscriptions = []
     if args.image_streams in ("depth", "both"):
         image_subscriptions.append(node.create_subscription(
-            Image, "/oak/depth", callback("depth", image=True), image_qos))
+            Image, args.depth_topic, callback("depth", image=True), image_qos))
     if args.image_streams in ("rgb", "both"):
         image_subscriptions.append(node.create_subscription(
             Image, "/oak/rgb/image_raw", callback("rgb", image=True), image_qos))
@@ -180,7 +185,29 @@ def main():
         "real_time_factor": round(sim_seconds / elapsed, 3) if sim_seconds is not None else None,
         "streams": streams,
     }
+    if args.target_profile:
+        target_checks = {}
+        for key in ("depth", "rgb"):
+            sample = streams[key]
+            observed = [item[3] for item in received[key]
+                        if start <= item[0] <= measured_end]
+            target_checks[key] = (
+                sample["messages"] / elapsed >= 30.0
+                and sample["stamp_hz"] is not None and sample["stamp_hz"] >= 30.0
+                and bool(observed)
+                and all(item.get("width") == 1280 and item.get("height") == 800
+                        for item in observed)
+                and sample["pair_ratio"] >= 0.95
+            )
+        target_checks["real_time_factor"] = (
+            sim_seconds is not None and sim_seconds / elapsed >= 1.0
+        )
+        result["target_checks"] = target_checks
+        result["target_profile_pass"] = all(target_checks.values())
     print(json.dumps(result, sort_keys=True))
+
+    if args.target_profile:
+        return 0 if result["target_profile_pass"] else 1
 
     depth = streams["depth"]
     if args.image_streams == "none":

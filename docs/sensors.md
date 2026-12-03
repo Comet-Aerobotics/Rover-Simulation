@@ -1,5 +1,14 @@
 # Cameras, lidar, and robot state outputs
 
+**Acceptance target (set December 2, 2026):** the OAK RGB and depth streams
+must each deliver 30 distinct frames per wall-clock second at 1280 × 800 while
+Isaac Sim sustains at least 30 application frames per wall-clock second and
+simulation time advances at least as fast as wall time. Verify image timestamp
+pairing separately. A clean launch using Minimal Textured rendering passed this
+target on December 3; historical 10 Hz and smaller image values below describe
+earlier experiments. See
+[performance analysis](performance-analysis.md).
+
 Sensors are prims in the saved canonical USD. Action Graph nodes create render products or read sensor/pose data and publish ROS 2 messages during playback. A visible camera or lidar model alone does not prove that a ROS topic is publishing useful data; topic delivery and image content depend on the running stage and bridge.
 
 The [published interface contract](interfaces.md) lists every sensor, timing,
@@ -16,7 +25,7 @@ On a rover, RGB can support visual inspection, object detection, and terrain cla
 | Item | Saved value or path | Use and limit |
 | --- | --- | --- |
 | Camera prim | `/jackal/base_link/DM9098Pro_enclosure/OAK_D_Pro_RGB` | Camera attached to the rover enclosure |
-| Active camera graph | `/ActionGraph` | Creates a configurable render product (640 × 400 by default) and publishes RGB, depth, and camera info |
+| Active camera graph | `/ActionGraph` | Creates a 1280 × 800 render product in the saved canonical scene and publishes RGB, depth, and camera info |
 | RGB image | `/oak/rgb/image_raw` | `sensor_msgs/msg/Image`; inspect pixels and timestamps, not topic existence alone |
 | Depth image | `/oak/depth` | `sensor_msgs/msg/Image`; inspect encoding, units, and invalid pixels in the consumer |
 | Camera info | `/oak/rgb/camera_info` and `/oak/depth/camera_info` | Separate graph nodes; compare intrinsics and frame IDs with the chosen image stream |
@@ -24,11 +33,11 @@ On a rover, RGB can support visual inspection, object detection, and terrain cla
 | Clipping range | 0.05–1000 m | Geometry outside the range does not render into this camera |
 | Authored lens values | Focal length about 23.9075; horizontal aperture 19.2; vertical aperture 12.0 | USD camera parameters, not a physical calibration certificate |
 
-The stage also contains two infrared camera prims under `camera_link`, a `third_person` camera, three fixed `/World/Cameras/*` views, and a second authored 640 × 480 render product aimed at the OAK RGB camera. The active ROS2 image helpers use the separate configurable product under `/ActionGraph` (320 × 200 in the local launch). The additional product is not referenced by that graph; a brief live toggle did not show a repeatable cadence improvement. A legacy camera-info helper is disabled. Camera-info calibration has not been checked against hardware.
+The stage also contains two infrared camera prims under `camera_link`, a `third_person` camera, three fixed `/World/Cameras/*` views, and a second authored render product aimed at the OAK RGB camera. The active ROS2 image helpers use the configurable 1280 × 800 product under `/ActionGraph`. The additional product is not referenced by that graph; disabling it in a live run did not improve throughput. An extra image helper named like CameraInfo is disabled. Camera-info calibration has not been checked against hardware.
 
 This simulation currently models an OAK-like **output interface**, not the OAK-D Pro's complete sensing process. The active graph renders one rover-mounted camera viewpoint and derives RGB and depth images from Isaac Sim's scene renderer; it does not stereo-match the two infrared prims, project IR dots, model low-texture depth failures, emulate the onboard DepthAI processor, or publish an OAK IMU stream. Rendered depth is therefore an idealized geometry measurement, not a validated prediction of real OAK stereo accuracy on sand. The camera model and CameraInfo still require content and calibration acceptance before using them for physical sensor validation.
 
-The launcher sets the OAK prim's `omni:sensor:tickRate` to 10 Hz in memory unless `ROVER_OAK_TICK_RATE_HZ` selects another rate. `ROVER_OAK_RESOLUTION` sets the render-product size (default `640x400`); the helper scales `fx`, `fy`, `cx`, `cy`, and the CameraInfo image size to stay consistent. A fresh no-mapping 320×200 helper isolation measured RTF 2.333 with both image helpers disabled, 0.130 with depth only, 0.190 with RGB only, and 0.093 with both enabled. Image/CameraInfo pairs were exact in those samples; CameraInfo remained at 10 Hz, while image stamps stayed at 5.38–7.14 Hz. With both helpers active, WSL image-topic subscribers further reduced RTF from 0.296 to 0.058 in adjacent windows. A temporary best-effort QoS profile did not remove the receiver-associated slowdown. Tracy identified long image-publisher worker and wait-for-previous-publish zones; the GPU was not saturated and a Kit thread used about one full core. This confirms the image-helper/publisher path is the bottleneck, with extra cost when image data is consumed over WSL. The exact cost split among rendering, GPU readback, ROS serialization, and DDS/network transport remains open. The local ignored `.env` selects 320×200 for fresh launches. For fast controller use, `-NoOak` disables the active OAK graph before Play; image and camera-info streams then stop, while lidar, TF, clock, and driving remain. See the [acceptance record](acceptance-2026-12-01.md) and [performance analysis](performance-analysis.md).
+The launcher sets the OAK prim's `omni:sensor:tickRate` to 30 Hz in memory unless `ROVER_OAK_TICK_RATE_HZ` selects another rate. `ROVER_OAK_RESOLUTION` defaults to `1280x800`; the helper scales `fx`, `fy`, `cx`, `cy`, and CameraInfo image size with an override. Minimal Textured rendering is the throughput default; it preserves textured color and depth but simplifies lighting and materials. The clean 30-second run measured 38.8 Kit FPS and 38.6 Hz RGB/depth wall delivery with exact CameraInfo pairing. `-NoOak` disables the active OAK graph before Play for controller-only work; lidar, TF, clock, and driving remain. See the historical [acceptance record](acceptance-2026-12-01.md) and current [performance analysis](performance-analysis.md).
 
 ## VLP-16 lidar and visualization
 

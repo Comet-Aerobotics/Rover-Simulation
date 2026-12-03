@@ -13,18 +13,16 @@ $linuxRepo = (& wsl.exe -d $distro --exec wslpath -a $repo).Trim()
 if ($LASTEXITCODE -ne 0 -or -not $linuxRepo) {
     throw 'Could not map the repository path into WSL.'
 }
+$wslGateway = @(& wsl.exe -d $distro -- ip -4 route show default)
+$ddsPeer = [regex]::Match(($wslGateway -join ' '), '\bdefault via ((?:\d{1,3}\.){3}\d{1,3})\b').Groups[1].Value
+$wslAddresses = @(& wsl.exe -d $distro -- hostname -I)
+$ddsLocal = [regex]::Match(($wslAddresses -join ' '), '\b(?:\d{1,3}\.){3}\d{1,3}\b').Value
+if (-not $ddsPeer -or -not $ddsLocal) { throw 'Could not resolve Windows/WSL DDS addresses.' }
 
 Write-Host "Ensuring $container is running..."
-& wsl.exe -d $distro --exec bash -lc "cd '$linuxRepo' && docker compose -f docker/compose.yaml up -d"
+& wsl.exe -d $distro --exec bash -lc "cd '$linuxRepo' && ROVER_DDS_PEER_IP='$ddsPeer' ROVER_DDS_LOCAL_IP='$ddsLocal' docker compose -f docker/compose.yaml up -d"
 if ($LASTEXITCODE -ne 0) {
     throw 'Failed to start Docker container.'
-}
-
-Write-Host 'Ensuring foxglove_bridge (UDPv4) is running...'
-$fgCmd = "docker rm -f foxglove_bridge 2>/dev/null || true; docker run -d --name foxglove_bridge --network host -e ROS_DOMAIN_ID=0 -e FASTRTPS_DEFAULT_PROFILES_FILE=/etc/foxglove/fastdds_udp.xml -v '$linuxRepo/docker/fastdds_udp.xml:/etc/foxglove/fastdds_udp.xml:ro' husarion/foxglove-bridge:humble-0.7.7-20240708 ros2 launch foxglove_bridge foxglove_bridge_launch.xml port:=8765 >/dev/null"
-& wsl.exe -d $distro --exec bash -lc $fgCmd
-if ($LASTEXITCODE -ne 0) {
-    Write-Warning 'Could not start foxglove_bridge; Foxglove Studio may not connect.'
 }
 
 Write-Host 'Waiting for colcon workspace build (/tmp/rover_colcon_ready)...'
@@ -32,6 +30,15 @@ Write-Host 'Waiting for colcon workspace build (/tmp/rover_colcon_ready)...'
 if ($LASTEXITCODE -ne 0) {
     throw 'ROS workspace build did not finish within 180 seconds.'
 }
+
+Write-Host 'Ensuring foxglove_bridge uses the same dynamic TCP DDS profile...'
+$foxgloveProfile = '/tmp/aiaa_foxglove_fastdds.xml'
+& wsl.exe -d $distro --exec docker cp "${container}:/tmp/fastdds.xml" $foxgloveProfile
+if ($LASTEXITCODE -ne 0) { throw 'Could not copy the active rover DDS profile for Foxglove.' }
+& wsl.exe -d $distro --exec docker rm -f foxglove_bridge 2>$null | Out-Null
+$domain = if ($env:ROS_DOMAIN_ID) { $env:ROS_DOMAIN_ID } else { '0' }
+& wsl.exe -d $distro --exec docker run -d --name foxglove_bridge --network host -e "ROS_DOMAIN_ID=$domain" -e RMW_IMPLEMENTATION=rmw_fastrtps_cpp -e FASTRTPS_DEFAULT_PROFILES_FILE=/etc/foxglove/fastdds.xml -v "${foxgloveProfile}:/etc/foxglove/fastdds.xml:ro" husarion/foxglove-bridge:humble-0.7.7-20240708 ros2 launch foxglove_bridge foxglove_bridge_launch.xml port:=8765 | Out-Null
+if ($LASTEXITCODE -ne 0) { Write-Warning 'Could not start foxglove_bridge; Foxglove Studio may not connect.' }
 
 $rosEnv = 'source /opt/ros/humble/setup.bash && source /workspace/install/setup.bash'
 

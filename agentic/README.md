@@ -37,8 +37,8 @@ py agentic/sitl_harness.py --task camera_sync
 ```
 
 The supported choices are the keys printed by `--help`. The current code uses
-`wheel_motion`, `onboarding_audit`, and `camera_sync`; it does not use the
-short names `drive`, `onboarding`, or `camera` shown in older notes. Configure
+`wheel_motion`, `onboarding_audit`, and `camera_sync`, with working short
+aliases `drive`, `onboarding`, and `camera`. Configure
 a local model with `--endpoint` and `--model` if desired; that affects the
 planner request only. The mock tool results remain synthetic. Do not use
 `--mock-sim=false`: `argparse` defines this as a boolean store-true option, so

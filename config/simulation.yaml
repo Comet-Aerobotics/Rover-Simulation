@@ -13,7 +13,7 @@ robot:
   local_candidates:
     - assets/robots/jackal/ros2_jackal_PhysX_vlp16.usd
     - assets/robots/jackal/ros2_jackal_PhysX_vlp16_stereo.usd
-  local_jackal_status: canonical VLP-16 Jackal scene reviewed in Isaac Sim 6.1; user-confirmed powered motion applies to the separate 55 kg candidate; canonical handling remains unverified
+  local_jackal_status: canonical scene drove forward and reverse from the Stadia controller on December 2; stopping distance and handling remain uncalibrated
   wheel_joints: [front_left_wheel, front_right_wheel, rear_left_wheel, rear_right_wheel]
   wheel_radius_m: 0.098
   wheel_separation_m: 0.3755
@@ -24,7 +24,15 @@ sensors:
   rgb_topic: /oak/rgb/image_raw
   rgb_camera_info_topic: /oak/rgb/camera_info
   depth_topic: /oak/depth
-  camera_info_topic: /oak/camera_info
-  render_width: 640
-  render_height: 400
-  tick_rate_hz: 10.0
+  camera_info_topic: /oak/depth/camera_info
+  render_width: 1280
+  render_height: 800
+  tick_rate_hz: 30.0
+
+# Acceptance requirement, verified in a live TCP camera benchmark on December 3.
+performance_targets:
+  oak_rgb_depth_rate_hz: 30.0
+  oak_render_width: 1280
+  oak_render_height: 800
+  simulation_fps_min: 30.0
+  real_time_factor_min: 1.0

@@ -16,6 +16,9 @@ works, how to check it, and whether the required criterion has been met.
   physical acceptance. None substitutes for the others.
 - Keep dated migration/performance records historical. Point them to current
   guides and do not update a historical result as if it were a new measurement.
+- Update the root changelog for every commit, naming the task, the detailed
+  problem and affected service, the fix, verification, and remaining limits.
+  Follow [AGENTS.md](../AGENTS.md) for the required entry format.
 - Do not call mock, synthetic, or fixture data a live Isaac/ROS result. State
   any fallback behavior and its effect on the test's meaning.
 
