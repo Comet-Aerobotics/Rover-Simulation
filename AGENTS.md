@@ -38,3 +38,14 @@ configured rates. The canonical scene is
 scenes are not evidence of a saved-scene change. Use the repository-defined
 Isaac Sim MCP in `.agents/mcp_config.json` for live Isaac inspection or
 control, and record the launch mode and test duration with performance claims.
+
+## Review documentation with code changes
+
+Whenever changing code, scene assets, or configuration, check the affected
+Markdown files before committing. Review the root README, relevant subsystem
+guides under `docs/`, launch and runbooks, interface contracts, and nearby
+component READMEs as applicable. Update any page whose description of current
+behavior, commands, settings, ownership, requirements, or verification would
+otherwise become outdated, and include those updates in the same commit.
+Keep historical measurements dated and do not present an untested change as
+live-verified. The changelog requirement above still applies to every commit.

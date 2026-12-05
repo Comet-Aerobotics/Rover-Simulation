@@ -19,6 +19,9 @@ service, problem, fix, and verification under the rule in
 | [Architecture](architecture.md) | Which process or file owns each part of the simulation? |
 | [Rover](rover.md) | Which body, joints, colliders, masses, and drive parameters move the vehicle? |
 | [Terrain](terrain.md) | How are DEM heights, static collision, and live sand ruts produced and checked? |
+| [2027 Lunabotics simulation requirements](lunabotics-2027-simulation-requirements.md) | Which guidebook and PDR values define the competition arena, BP-1 material, robot constraints, mission, and scoring? |
+| [Regolith integration plan](regolith-integration-plan.md) | In what order should the Artemis scene, particles, conserved soil, mechanism, ROS, scoring, and validation be built? |
+| [Regolith technology assessment](regolith-simulation-assessment.md) | Why is a hybrid Isaac Sim model recommended, and what is the OmniLRS fit? |
 | [Environment](environment.md) | Which LunaLab structures, rocks, lights, and materials affect the scene? |
 | [Sensors](sensors.md) | What camera, lidar, TF, and clock outputs exist and how can they be checked? |
 | [ROS 2](ros2.md) | How does joystick input become a wheel command, and what are the topics? |

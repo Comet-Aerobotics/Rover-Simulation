@@ -6,6 +6,32 @@ verification or remaining limit. See [AGENTS.md](AGENTS.md).
 
 ## Unreleased
 
+### 2026-12-05 — Regolith integration plan and documentation review rule
+
+- **Tackled:** Record the 2027 Lunabotics simulation requirements and a staged
+  plan for excavating, carrying, and depositing BP-1 regolith, and require
+  documentation review whenever repository behavior changes.
+- **Problem and services:** The Isaac Sim terrain runtime currently models
+  shallow empirical wheel ruts but has no conserved excavatable stock,
+  chain-bucket/depositor material path, or competition berm-volume contract.
+  The repository documentation did not gather the guidebook's arena, material,
+  mission, and scoring values in one traceable reference, and agent rules did
+  not require checking Markdown documentation when code, USD assets, or
+  configuration changed.
+- **Fix:** Added `docs/regolith-simulation-assessment.md`,
+  `docs/lunabotics-2027-simulation-requirements.md`, and
+  `docs/regolith-integration-plan.md`, indexed them in `docs/README.md`, and
+  added a documentation review rule to `AGENTS.md`. The new guides separate
+  guidebook rules, official FAQ clarification, team PDR targets, proposed
+  model choices, and current runtime evidence; they define scene, particle,
+  material-accounting, mechanism, scoring, and acceptance phases.
+- **Verification and limits:** Checked the attached guidebook and PDR values
+  against their source pages, confirmed local Markdown links resolve, and ran
+  `git diff --check`. No particle, excavation, or deposition code or USD scene
+  was changed; no Isaac Sim runtime or competition behavior was tested. Arena
+  survey geometry, final mechanism CAD, material calibration, and particle
+  performance remain open.
+
 ### 2026-12-04 — Full-stack benchmark and Isaac Sim profiler workflow
 
 - **Tackled:** Measure the 1280×800/30 Hz camera and real-time simulation target
