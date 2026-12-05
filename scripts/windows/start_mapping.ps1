@@ -1,7 +1,10 @@
 [CmdletBinding()]
 param(
     [switch]$NoNav2,
-    [switch]$Headless
+    [switch]$Headless,
+    [switch]$Mcp,
+    [switch]$Tracy,
+    [string]$MappingDatabase = '/workspace/work/rtabmap.db'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -67,8 +70,10 @@ if (@($processes | Where-Object { $_ -match 'teleop_publisher|teleop_twist_keybo
 
 $isaacArgs = @{ Scene = $scene; VisualOdom = $true }
 if ($Headless) { $isaacArgs.Headless = $true }
+if ($Mcp) { $isaacArgs.Mcp = $true }
+if ($Tracy) { $isaacArgs.Tracy = $true }
 & (Join-Path $PSScriptRoot 'start_isaac_sim.ps1') @isaacArgs
-$mapping = 'source /opt/ros/humble/setup.bash && source /workspace/install/setup.bash && mkdir -p /workspace/work && ros2 launch cometbot_control mapping.launch.py database_path:=/workspace/work/rtabmap.db > /tmp/aiaa_rover_mapping.log 2>&1'
+$mapping = "source /opt/ros/humble/setup.bash && source /workspace/install/setup.bash && mkdir -p /workspace/work && ros2 launch cometbot_control mapping.launch.py database_path:=$MappingDatabase > /tmp/aiaa_rover_mapping.log 2>&1"
 Invoke-WslBash "docker exec -d $container bash -lc '$mapping'"
 if (-not $NoNav2) {
     $navigation = 'source /opt/ros/humble/setup.bash && source /workspace/install/setup.bash && ros2 launch cometbot_control navigation.launch.py > /tmp/aiaa_rover_navigation.log 2>&1'

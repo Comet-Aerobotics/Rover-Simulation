@@ -18,6 +18,7 @@ mapping mode.
 | `.\scripts\windows\start_rover_all.ps1 -SandDeformation -GpuPhysics` | Comparison run with GPU dynamics and GPU broadphase |
 | `.\scripts\windows\start_mapping.ps1` | Builds the ROS image and opens the canonical scene for wheel-odometry-backed RTAB-Map RGB-D SLAM and Nav2; no joystick required |
 | `.\scripts\windows\start_mapping.ps1 -NoNav2` | Same mapping launch without Nav2 |
+| `.\scripts\windows\start_mapping.ps1 -Headless -Mcp -MappingDatabase /tmp/rtabmap_benchmark.db` | Starts a headless, MCP-controlled full-stack benchmark with an isolated mapping database; add `-Tracy` only for profiling |
 | `.\scripts\windows\run_demo_mapping.ps1` | Optional RTAB-Map/Nav2 demo windows and Foxglove bridge; uses the rover container's resolved dynamic TCP DDS profile and rejects duplicate mapping launches |
 | `.\scripts\windows\stop_mapping.ps1` | Signals the mapping and Nav2 launch processes for a clean RTAB-Map database close |
 | `.\scripts\windows\stop_rover.ps1` | Signals this project's Joy/teleop processes; keeps container and Isaac Sim open |
@@ -33,6 +34,9 @@ The canonical scene authors CPU dynamics with MBP broadphase, so directly openin
 On a fresh launch, the helper sets the OAK sensor rate to 30 Hz by default (`ROVER_OAK_TICK_RATE_HZ=0` keeps the scene's saved cadence). The rover scenes deactivate the imported standalone drive graph in their USD layers, so direct scene opens and script launches use the same single controller. For fast teleop, `-NoOak` or `ROVER_OAK_ENABLED=0` disables the OAK render and ROS image graph for that launch. Re-enable it for RGB, depth, or CameraInfo work. The [performance analysis](../performance-analysis.md) records the clean launch target check and historical low-rate experiments.
 
 Mapping uses a fresh Kit process and a separate ROS launch. `-VisualOdom` leaves Isaac's `/clock` and sensors active, moves its pose-derived odometry to `/sim/ground_truth/odom`, and disables Isaac's raw `odom → base_link` TF so the wheel encoder node can publish it. `start_mapping.ps1` also avoids starting teleop, since Nav2 owns `/cmd_vel` in that mode. The current ROS launch does not start a separate RGB-D visual-odometry node; see the [mapping guide](../mapping.md) for the implemented path, this requirement gap, validation, waypoints, and exports.
+
+For repeatable Kit, camera, ROS, GPU, and Tracy measurements, follow the
+[benchmarking guide](../benchmarking.md). Normal FPS runs should omit `-Tracy`.
 
 ## Start sequence and what each check proves
 

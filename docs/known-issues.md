@@ -1,23 +1,24 @@
 # Known issues and validation status
 
-Reviewed December 3, 2026 against the saved canonical scene and live
+Reviewed December 4, 2026 against the saved canonical scene and live
 Isaac Sim 6.1, ROS 2 Humble, and Windows–WSL probes. The
 [interface contract](interfaces.md) is the current topic and acceptance
-record; [performance analysis](performance-analysis.md) contains the camera
-measurements. The [December 1 acceptance record](acceptance-2026-12-01.md)
+record; [benchmarking](benchmarking.md) contains the full-stack measurements.
+The [December 1 acceptance record](acceptance-2026-12-01.md)
 is a dated snapshot of the older configuration.
 
 ## Current acceptance
 
-- **Camera target: verified in teleop and with one point-cloud consumer.**
+- **Camera target: verified in teleop, with one point-cloud consumer, and in a headless mapping/Nav2 route.**
   The saved scene has a 1280×800 render product, a 30 Hz camera tick, and
   matching pinhole intrinsics. A clean Minimal Textured GUI/WSL run delivered
   38.66 RGB and 38.63 depth images/s for 30 wall seconds, with 38.8 Kit FPS,
   /clock real-time factor 1.286, and exact CameraInfo stamp pairing. A
   separate 30-second run with one Humble depth_image_proc consumer delivered
-  32.93 images/s per stream, 33.03 Kit FPS, and RTF 1.097. Full RTAB-Map/Nav2,
-  live sand deformation, and long route driving have not had the same
-  sustained target check.
+  32.93 images/s per stream, 33.03 Kit FPS, and RTF 1.097. A December 4
+  60-second headless mapping/Nav2 route delivered 30.25 RGB and depth images/s,
+  30.21 Kit FPS, and `/clock` RTF 1.008. Its narrow margin, slow `/scan`,
+  Nav2 warnings, full GUI mode, and live sand deformation remain open.
 - **Rendering fidelity is a tradeoff.** Minimal Textured is the measured
   throughput default. Its captured frame showed textured terrain and rocks
   with simplified lighting and a black sky. The full RTX Real-Time renderer
@@ -38,12 +39,12 @@ is a dated snapshot of the older configuration.
   not start a separate rgbd_odometry node or publish a distinct visual
   odometry estimate. See [mapping](mapping.md).
 - **Mapping, navigation, and sand remain scenario-specific checks.**
-  A prior headless canonical run produced a map and cloud and completed
-  W1→W2→W3, but Nav2 logged missed controller/planner rates and progress
-  recoveries. Sand rut shape, traction, and GUI handling are not calibrated
-  against measured soil and wheel loads. The current 1280×800 camera target
-  has not been validated while those full stacks run. See
-  [mapping](mapping.md), [terrain](terrain.md), and the dated
+  The current 1280×800/30 Hz camera passed a 60-second headless canonical
+  RTAB-Map/Nav2 route and produced map/cloud outputs, but `/scan` delivered
+  about 5 wall Hz against its 10 Hz target and Nav2 logged planner-rate
+  warnings. Sand rut shape, traction, and GUI handling are not calibrated
+  against measured soil and wheel loads. See [mapping](mapping.md),
+  [benchmarking](benchmarking.md), [terrain](terrain.md), and the dated
   [acceptance record](acceptance-2026-12-01.md).
 
 ## Resolved or ruled out

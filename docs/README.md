@@ -30,6 +30,7 @@ service, problem, fix, and verification under the rule in
 | [Remote controller](setup/remote-controller.md) | How do you share a controller over Tailscale/USB-IP and select a split pair? |
 | [Troubleshooting](troubleshooting.md) | What should be checked when a visible or ROS behavior fails? |
 | [Performance](performance-analysis.md) | Which costs were measured, under what conditions, and what remains to test? |
+| [Benchmarking](benchmarking.md) | How do we repeat NVIDIA reference, rover full-stack, GPU sampling, and Tracy measurements? |
 | [Known issues](known-issues.md) | Which findings are confirmed, provisional, or awaiting GUI acceptance? |
 | [Acceptance record — 2026-12-01](acceptance-2026-12-01.md) | What did the earlier Windows/WSL camera, point-cloud, RGB, sand, and controller runs measure before the December 3 camera target update? |
 

@@ -6,6 +6,39 @@ verification or remaining limit. See [AGENTS.md](AGENTS.md).
 
 ## Unreleased
 
+### 2026-12-04 — Full-stack benchmark and Isaac Sim profiler workflow
+
+- **Tackled:** Measure the 1280×800/30 Hz camera and real-time simulation target
+  under RTAB-Map, Nav2, and a moving route; establish repeatable GPU, ROS,
+  Kit, NVIDIA reference, and Tracy profiling runs.
+- **Problem and services:** The earlier 95% GPU reading was one `nvidia-smi`
+  sample, while ANSYS Discovery and SOLIDWORKS were also open. Teleop camera
+  throughput did not establish mapping/Nav2 throughput or the cause of slow
+  frames. The rover ROS container had no full-stack rate monitor, and the
+  Isaac Sim mapping launch hook failed when a newly created JointStateGraph
+  lacked a registered OmniGraph handle; it tried to set a USD target
+  relationship as a value. The Kit FPS probe also reported USD timeline delta
+  as simulation time despite `/clock` advancing at a different rate.
+- **Fix:** Added an MCP-driven Kit/camera/ROS/GPU benchmark, ROS topic and
+  node monitor, NVIDIA reference benchmark wrapper, and Tracy trace/CSV
+  capture script. Exposed MCP, Tracy, and an isolated RTAB-Map database in
+  the mapping launcher. Authored the joint-state target relationship directly
+  in the launch hook and corrected the Kit probe's warmup and timeline label.
+  Documented hardware, method, results, and remaining acceptance gaps across
+  the current guides.
+- **Verification and limits:** Two unprofiled 60-second headless full-stack
+  windows sustained 30.67/30.21 Kit FPS, 30.70/30.25 RGB and depth images/s,
+  and `/clock` RTF 1.022/1.008 for idle and W1→W2→W3 route runs. The route
+  succeeded, but `/scan` delivered only 5.12/5.05 wall Hz against 10 Hz and
+  Nav2 logged planner warnings. Mean sampled GPU activity was 32.35%/28.94%.
+  A separate 45-second Tracy capture found about 12.16 ms/image in the ROS
+  image publish span and 7.13 ms in PhysXUpdateNonRender; overlapping zones
+  and Tracy overhead limit direct frame-time attribution. NVIDIA's local
+  600-frame reference benchmark did not reach its measured phase because
+  remote warehouse textures failed during loading. GUI and live sand full
+  stack throughput remain unverified. The operator-saved USD changed during
+  setup; this commit does not include that scene change.
+
 ### 2026-12-03 — Camera throughput, controller repair, and documentation
 
 - **Tackled:** Restore responsive rover control and deliver 1280×800 RGB and

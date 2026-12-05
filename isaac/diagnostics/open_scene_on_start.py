@@ -278,7 +278,6 @@ async def _configure_scene():
                         og.Controller.Keys.SET_VALUES: [
                             ("ReadJointState.inputs:prim", Sdf.Path("/jackal")),
                             ("PublishJointState.inputs:topicName", "/joint_states"),
-                            ("PublishJointState.inputs:targetPrim", [Sdf.Path("/jackal")]),
                         ],
                     },
                 )
@@ -293,21 +292,16 @@ async def _configure_scene():
                     # its arrays are nonempty. Keep a valid articulation path
                     # for startup/Stop and use the bridge-owned default ROS
                     # context instead of a graph-local context lifetime.
-                    context_connections = joint_publisher.GetAttribute(
-                        "inputs:context").GetConnections()
-                    disconnect = [
-                        (str(source), joint_publisher_path + ".inputs:context")
-                        for source in context_connections
-                    ]
-                    og.Controller.edit(
-                        og.Controller.graph(joint_graph_path),
-                        {
-                            og.Controller.Keys.SET_VALUES: [
-                                (joint_publisher_path + ".inputs:targetPrim", [Sdf.Path("/jackal")]),
-                            ],
-                            og.Controller.Keys.DISCONNECT: disconnect,
-                        },
-                    )
+                    # targetPrim is an OmniGraph target relationship, not a
+                    # value attribute. Newly created graphs may not yet have
+                    # a registered Controller.graph handle; author the USD
+                    # relationship directly so first-launch mapping works.
+                    joint_publisher.GetRelationship("inputs:targetPrim").SetTargets(
+                        [Sdf.Path("/jackal")])
+                    context_input = joint_publisher.GetAttribute("inputs:context")
+                    if context_input and context_input.GetConnections():
+                        context_input.SetConnections([])
+                        context_input.Set(0)
                     print("AIAA_JOINT_STATE enabled=True topic=/joint_states fallback=/jackal",
                           flush=True)
 

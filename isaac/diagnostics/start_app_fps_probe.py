@@ -13,7 +13,10 @@ import omni.usd
 label = globals().get("AIAA_PROBE_LABEL", "baseline")
 if not label.replace("_", "").isalnum():
     raise ValueError("Probe label must contain only letters, digits, and underscores")
-duration = 30.0 if label.endswith("_30s") else 10.0
+duration = float(globals().get("AIAA_PROBE_SECONDS", 30.0 if label.endswith("_30s") else 10.0))
+warmup = float(globals().get("AIAA_PROBE_WARMUP_SECONDS", 0.0))
+if duration <= 0 or warmup < 0:
+    raise ValueError("Probe duration must be positive and warmup nonnegative")
 stage = omni.usd.get_context().get_stage()
 timeline = omni.timeline.get_timeline_interface()
 if not timeline.is_playing():
@@ -34,23 +37,30 @@ metadata = {
     "fast_mode": settings.get("/app/player/useFastMode"),
 }
 start_wall = time.monotonic()
-start_sim = timeline.get_current_time()
+measure_start = start_wall + warmup
+start_sim = None
 timestamps = []
 
 
 def on_update(_event):
+    global start_sim
     now = time.monotonic()
+    if now < measure_start:
+        return
+    if start_sim is None:
+        start_sim = timeline.get_current_time()
     timestamps.append(now)
-    if now - start_wall < duration:
+    if now - measure_start < duration:
         return
     builtins._aiaa_perf_subscription.unsubscribe()
-    elapsed = now - start_wall
+    elapsed = now - measure_start
     intervals = [right - left for left, right in zip(timestamps, timestamps[1:])]
     intervals.sort()
     data = {
         **metadata,
         "wall_seconds": elapsed,
-        "sim_seconds": timeline.get_current_time() - start_sim,
+        "warmup_seconds": warmup,
+        "timeline_seconds": timeline.get_current_time() - start_sim,
         "updates": len(timestamps),
         "app_fps": len(timestamps) / elapsed,
         "mean_update_ms": 1000 * sum(intervals) / len(intervals) if intervals else None,

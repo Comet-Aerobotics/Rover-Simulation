@@ -8,7 +8,7 @@ Sim 6.1 to ROS 2 Humble in WSL/Docker.
 * **One scene of record:** `scenes/CAMERASYNCSSMOETIMES.usd` contains the Jackal rover, 1 cm LunaLab terrain, sensors, physics, and ROS Action Graphs.
 * **Control:** Joystick teleop or Nav2 publishes `/cmd_vel` to the Isaac drive graph. Run only one command source at a time.
 * **Perception:** Isaac publishes rendered RGB and depth on `/oak/*`, VLP-16 LaserScan on `/scan`, and simulation time on `/clock`. The OAK depth is idealized renderer depth, not stereo matching.
-* **Mapping and navigation:** RTAB-Map RGB-D mapping, wheel-encoder `/odom`, Nav2, and the W1→W2→W3 waypoint runner completed a canonical-scene headless integration run. A distinct RTAB-Map visual-odometry node is not currently launched; the full mapping/Nav2 workload still needs sustained acceptance at the new 1280×800 camera setting.
+* **Mapping and navigation:** RTAB-Map RGB-D mapping, wheel-encoder `/odom`, Nav2, and W1→W2→W3 completed a 60-second headless 1280×800/30 Hz camera and real-time simulation benchmark. The margin was small (30.21 Kit FPS while routing); `/scan` delivered about 5 wall Hz against its 10 Hz target, and Nav2 logged planner-rate warnings. See [benchmarking](docs/benchmarking.md). A distinct RTAB-Map visual-odometry node is not currently launched.
 * **Terrain evaluation:** Export the composed terrain mesh and RTAB-Map cloud/mesh, then compare aligned overlap with Chamfer distance and elevation RMSE. RGB error is implemented conditionally, but the current reference terrain has no calibrated vertex colors.
 
 The [published interface contract](docs/interfaces.md) describes every current

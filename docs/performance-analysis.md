@@ -1,5 +1,20 @@
 # Isaac Sim performance investigation
 
+## December 4 full-stack benchmark and profiling
+
+A fresh headless Minimal Textured run with RTAB-Map, Nav2, 1280×800 RGB/depth,
+and the W1→W2→W3 route sustained 30.21 Kit updates/s, 30.25 image pairs/s,
+and `/clock` real-time factor 1.008 over a 60-second window. This passes the
+camera and simulation targets with little margin. `/scan` delivered 5.05 wall
+Hz against its 10 Hz target, and Nav2 logged missed planner rates and
+timeouts, so full-stack acceptance remains open. Clean-run GPU activity
+averaged 28.94% (the earlier 95% figure was one sample), and a separate Tracy
+trace found long ROS image-publisher spans and physics work with short GPU
+render-completion waits. NVIDIA's local reference camera benchmark has no
+valid FPS yet because remote warehouse textures failed during loading. See
+[benchmarking](benchmarking.md) for conditions, raw result names, scripts,
+trace caveats, and links to NVIDIA's published benchmarks.
+
 ## December 3 target configuration and acceptance
 
 The canonical USD now saves a 1280 × 800 render product, a 30 Hz OAK sensor
@@ -71,8 +86,7 @@ tests meaningful. A transient Isaac startup crash during one attempted
 Minimal launch occurred before the stage opened; a second clean launch with
 the same settings passed. The current acceptance covers teleop plus camera,
 not the full RTAB-Map/Nav2 stack, sand deformation, or a long route drive.
-Those workloads need their own target checks because they add subscribers
-and CPU work.
+The December 4 headless full-stack check is summarized above.
 
 The reproducible receive check is `python3 scripts/linux/check_camera_sync.py
 --seconds 30 --warmup-seconds 2 --target-profile` in a sourced ROS container

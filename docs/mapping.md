@@ -221,7 +221,9 @@ The canonical-scene headless run verified `/clock`, `/joint_states`, wheel
 encoder `/odom`, `odom → base_link`, camera inputs, `/map`, and `/rtabmap/cloud_map`.
 Nav2 activated and completed W1→W2→W3. A 2,034-point colored cloud was exported
 in the `map` frame. The ground-truth terrain PLY has no calibrated RGB, so color
-error is implemented conditionally but was not scored. The sustained camera
-cadence in the full mapping/Nav2 GUI workload remains open; the separate
-teleop and one-point-cloud-consumer checks met the new 30 Hz/1280×800 target.
-See [known issues](known-issues.md).
+error is implemented conditionally but was not scored. A December 4 headless
+60-second full mapping/Nav2 run at 1280×800 sustained 30.21 Kit FPS, 30.25
+RGB/depth images/s, and `/clock` RTF 1.008 while W1→W2→W3 completed. Scan
+delivery was about 5 Hz against its 10 Hz target, with Nav2 planner-rate
+warnings. GUI and sand versions of that full workload remain open. See
+[benchmarking](benchmarking.md) and [known issues](known-issues.md).

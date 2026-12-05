@@ -55,7 +55,9 @@ These commands measure wall-clock delivery, which may differ from simulation
 time when Kit is not running at real time. The December 3 clean GUI/WSL probe
 met the 30 Hz/1280×800 RGB/depth target with exact CameraInfo pairing while
 Kit sustained 38.8 FPS. A point-cloud consumer also passed at 33.0 Kit FPS;
-full RTAB-Map/Nav2 load remains unverified at this target. The
+the full RTAB-Map/Nav2 headless route also passed the camera/simulation target
+over 60 seconds at 30.21 Kit FPS, but `/scan` delivered only about 5 Hz and
+Nav2 logged planner-rate warnings. The
 [camera probe](../scripts/linux/check_camera_sync.py) reports
 RGB/depth/CameraInfo rates, exact pairs, payload sizes, and `/clock` RTF.
 
