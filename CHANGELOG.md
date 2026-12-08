@@ -6,6 +6,31 @@ verification or remaining limit. See [AGENTS.md](AGENTS.md).
 
 ## Unreleased
 
+### 2026-12-07 — Regolith solver and simulator options review
+
+- **Tackled:** Incorporate teammate concerns about PhysX particle soil behavior
+  and assess Project Chrono, MuJoCo, YADE, Gazebo, and the shared Iowa State
+  simulation repository for the 2027 Lunabotics integration plan.
+- **Problem and services:** The regolith documentation treated the bounded
+  PhysX particle pilot as the first implementation slice without clearly
+  separating visual material transfer from validated wheel traction and
+  excavation loads. It did not capture PhysX particle friction and contact
+  reporting limits, Chrono's stronger soil models and integration boundary,
+  MuJoCo's ROS 2 Humble sensor path, or the linked YADE wheel-only reference.
+  These gaps affected the Isaac Sim terrain and ROS mission design workflow.
+- **Fix:** Revised `docs/regolith-simulation-assessment.md` with evidence and
+  limits for each solver and the team reports. Revised
+  `docs/regolith-integration-plan.md` to build a conserved material interface
+  first, compare PhysX and Chrono against physical soil tests, use YADE as an
+  offline wheel reference, and reserve MuJoCo for a measured mission-stack
+  alternative pilot. Recorded the inspected Iowa State repository revision
+  and its procedural-arena role.
+- **Verification and limits:** Checked published simulator documentation and
+  the linked source repositories, reviewed the documentation diff, confirmed
+  local Markdown links resolve, and ran `git diff --check`. No Isaac, Chrono,
+  MuJoCo, YADE, Gazebo, ROS, or physical soil benchmark was run; solver
+  fidelity, interoperability, and full-stack performance remain unverified.
+
 ### 2026-12-05 — Regolith integration plan and documentation review rule
 
 - **Tackled:** Record the 2027 Lunabotics simulation requirements and a staged
