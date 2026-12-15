@@ -6,6 +6,13 @@ verification or remaining limit. See [AGENTS.md](AGENTS.md).
 
 ## Unreleased
 
+### 2026-12-14 — Document Isaac Sim 6.1 render modes and ~45 FPS vs. 30.21 FPS workload split
+
+- **Tackled:** Explain the Isaac Sim 6.1 `RealTime` rendering settings behind the ~45 FPS full-GUI observation in `docs/benchmarking.md` and clarify how it differs from the 30.21 Kit FPS December 4 full-stack run.
+- **Problem and services:** `docs/benchmarking.md` referenced `MinimalTextured` for the December 4 1280×800/30 Hz RTAB-Map + Nav2 benchmark (30.21 Kit FPS) but did not document the exact Kit `/rtx/rendermode` and `/rtx/minimal/mode` settings or explain why the ~45 FPS `RealTime` figure is not directly comparable to the full-stack mapping/Nav2 run.
+- **Fix:** Added a `Render modes (RealTime vs. MinimalTextured) and the ~45 FPS run` section to `docs/benchmarking.md` citing `scripts/windows/start_isaac_sim.ps1 -RenderMode` and `isaac/diagnostics/open_scene_on_start.py` (`/rtx/rendermode = "RealTimePathTracing"`, `/rtx/minimal/mode = 0` vs. `"MinimalRendering"`, mode `2`), and noting that a formal `benchmark_rover_stack.py` capture under `-RenderMode RealTime` has not yet been recorded.
+- **Verification and limits:** Verified exact setting names in `isaac/diagnostics/open_scene_on_start.py` and `scripts/windows/start_isaac_sim.ps1`; no live Isaac Sim benchmark was run.
+
 ### 2026-12-14 — Restructure README first screen, highlights, and agentic/benchmark framing
 
 - **Tackled:** Improve first-screen clarity for reviewers, reorder Highlights around Nav2/RTAB-Map/terrain evaluation, distinguish the offline SiTL harness from the live MCP fork, and align throughput numbers with measured benchmarks.

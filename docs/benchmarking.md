@@ -170,6 +170,33 @@ Use `/clock` as the simulation real-time factor; `timeline_seconds` is only
 the USD playback position. The timing mismatch needs a separate correctness
 check before changing stage timing or interpreting animations.
 
+## Render modes (`RealTime` vs. `MinimalTextured`) and the ~45 FPS run
+
+`scripts/windows/start_isaac_sim.ps1 -RenderMode` and
+`isaac/diagnostics/open_scene_on_start.py` expose two Isaac Sim 6.1 Kit render
+modes:
+
+- **`MinimalTextured`** (launcher default when OAK is enabled): sets
+  `/rtx/rendermode = "MinimalRendering"` and `/rtx/minimal/mode = 2` (Textured
+  Diffuse), disabling indirect light transport for higher throughput.
+- **`RealTime`** (launcher default when `-NoOak` is set, or explicit
+  `-RenderMode RealTime`): sets `/rtx/rendermode = "RealTimePathTracing"` and
+  `/rtx/minimal/mode = 0` (Isaac Sim's default RTX Real-Time path-traced mode).
+
+Do not compare the **~45 FPS** `RealTime` observation directly against the
+**30.21 Kit FPS** December 4 `MinimalTextured` run without accounting for
+workload differences:
+
+- The **40.0–44.7 FPS** (`43.9 FPS` in Tracy) full-GUI measurement in
+  [Performance Analysis](performance-analysis.md) ran with real-time rendering
+  and 10 Hz OAK (640×400) on the 55 kg sand scene, **without** RTAB-Map, Nav2,
+  or 1280×800/30 Hz streaming.
+- The **30.21 Kit FPS** December 4 run used `MinimalTextured` headless with
+  1280×800/30 Hz RGB-D, RTAB-Map, and Nav2 routing simultaneously.
+- A formal `benchmark_rover_stack.py` capture under `-RenderMode RealTime` has
+  not yet been recorded under `work/benchmarks/`; run it before claiming a
+  `RealTime` full-stack Nav2/RTAB-Map FPS figure.
+
 ## Next controlled comparisons
 
 NVIDIA's [performance handbook](https://docs.isaacsim.omniverse.nvidia.com/6.1.0/reference_material/sim_performance_optimization_handbook.html)
