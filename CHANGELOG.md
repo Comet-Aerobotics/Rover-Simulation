@@ -6,6 +6,13 @@ verification or remaining limit. See [AGENTS.md](AGENTS.md).
 
 ## Unreleased
 
+### 2026-12-14 — Restructure README first screen, highlights, and agentic/benchmark framing
+
+- **Tackled:** Improve first-screen clarity for reviewers, reorder Highlights around Nav2/RTAB-Map/terrain evaluation, distinguish the offline SiTL harness from the live MCP fork, and align throughput numbers with measured benchmarks.
+- **Problem and services:** `README.md` buried the LunaLab viewport screenshot and benchmark context below the fold, led with unmeasured 60/30 FPS claims, did not spell out AIAA or explain the Windows + WSL 2 host constraint, and did not separate the offline `agentic/` harness from [`coolguy157/isaacsim-mcp-server`](https://github.com/coolguy157/isaacsim-mcp-server).
+- **Fix:** Promoted `docs/media/isaac_sim_viewport.jpg` and the MCP fork link to the top of `README.md`, reordered Highlights to lead with Nav2 `W1 → W2 → W3`, RTAB-Map, and Chamfer/RMSE terrain evaluation, moved benchmark caveats (`30.21 Kit FPS` routing, `/scan` rate, planner warnings) into Verification alongside the `~45 FPS` real-time rendering numbers, clarified the Windows/WSL 2 constraint, and renamed the agentic section to `Closed-Loop Agentic Testing (Offline SiTL Harness)`.
+- **Verification and limits:** Verified Markdown links and `git diff --check` on `README.md` and `CHANGELOG.md`; no simulation or ROS runtime benchmark was re-run for this documentation change.
+
 ### 2026-12-07 — Regolith solver and simulator options review
 
 - **Tackled:** Incorporate teammate concerns about PhysX particle soil behavior

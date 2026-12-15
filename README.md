@@ -1,22 +1,17 @@
-# AIAA Isaac Sim Rover
+# Isaac Sim Lunar Rover (UTD AIAA / Comet Aerobotics)
 
-A rover simulation connecting the canonical LunaLab USD scene in NVIDIA Isaac
-Sim 6.1 to ROS 2 Humble in WSL/Docker.
+A rover simulation connecting the canonical LunaLab USD scene in NVIDIA Isaac Sim 6.1 to ROS 2 Humble in WSL/Docker, with live LLM control via our [Isaac Sim MCP Server fork](https://github.com/coolguy157/isaacsim-mcp-server).
+
+![Isaac Sim Viewport — Rover on Lunar DEM Terrain](docs/media/isaac_sim_viewport.jpg)
 
 ## Highlights
 
+* **Mapping and navigation:** RTAB-Map RGB-D mapping, wheel-encoder `/odom`, Nav2, and `W1 → W2 → W3` waypoints completed a 60-second headless 1280×800/30 Hz camera and real-time simulation benchmark (see [Expected Results & Verification](#expected-results--verification) and [benchmarking](docs/benchmarking.md) for throughput and caveats).
+* **Terrain evaluation:** Exports the composed terrain mesh and RTAB-Map cloud/mesh, then compares aligned overlap with Chamfer distance and elevation RMSE.
 * **One scene of record:** `scenes/CAMERASYNCSSMOETIMES.usd` contains the Jackal rover, 1 cm LunaLab terrain, sensors, physics, and ROS Action Graphs.
-* **Control:** Joystick teleop or Nav2 publishes `/cmd_vel` to the Isaac drive graph. Run only one command source at a time.
-* **Perception:** Isaac publishes rendered RGB and depth on `/oak/*`, VLP-16 LaserScan on `/scan`, and simulation time on `/clock`. The OAK depth is idealized renderer depth, not stereo matching.
-* **Mapping and navigation:** RTAB-Map RGB-D mapping, wheel-encoder `/odom`, Nav2, and W1→W2→W3 completed a 60-second headless 1280×800/30 Hz camera and real-time simulation benchmark. The margin was small (30.21 Kit FPS while routing); `/scan` delivered about 5 wall Hz against its 10 Hz target, and Nav2 logged planner-rate warnings. See [benchmarking](docs/benchmarking.md). A distinct RTAB-Map visual-odometry node is not currently launched.
-* **Terrain evaluation:** Export the composed terrain mesh and RTAB-Map cloud/mesh, then compare aligned overlap with Chamfer distance and elevation RMSE. RGB error is implemented conditionally, but the current reference terrain has no calibrated vertex colors.
+* **Control & perception:** Joystick teleop or Nav2 publishes `/cmd_vel` to the Isaac drive graph while Isaac publishes rendered RGB and depth on `/oak/*`, VLP-16 LaserScan on `/scan`, and `/clock` (~45 FPS in full-GUI real-time rendering mode with 10 Hz OAK).
 
-The [published interface contract](docs/interfaces.md) describes every current
-ROS topic, frame owner, export artifact, implementation path, and acceptance
-criterion. The [documentation index](docs/README.md) links the in-depth
-subsystem guides.
-Every commit must also update the [changelog](CHANGELOG.md) with the problem,
-affected service, fix, and verification; see [agent instructions](AGENTS.md).
+The [published interface contract](docs/interfaces.md) describes every current ROS topic, frame owner, export artifact, implementation path, and acceptance criterion. The [documentation index](docs/README.md) links the in-depth subsystem guides. Every commit must also update the [changelog](CHANGELOG.md) with the problem, affected service, fix, and verification; see [agent instructions](AGENTS.md).
 
 ---
 
@@ -44,14 +39,9 @@ flowchart LR
 
 ---
 
-## Closed-Loop Agentic Testing (SiTL)
+## Closed-Loop Agentic Testing (Offline SiTL Harness)
 
-The [`agentic/`](agentic/README.md) directory contains an offline harness
-prototype. Its current CLI runs against deterministic mock stage and motion
-data; it does not read live USD/PhysX state or publish ROS topics. The report
-can check harness behavior, but it cannot establish physical rover motion,
-sensor delivery, or Action Graph correctness. See its guide for the bridge
-limitations and [published interface acceptance](docs/interfaces.md).
+The [`agentic/`](agentic/README.md) directory contains an **offline SiTL harness** prototype. Its current CLI runs against deterministic mock stage and motion data; it does not read live USD/PhysX state or publish ROS topics. **Live LLM control of Isaac Sim** via MCP lives in our separate MCP server fork: [`coolguy157/isaacsim-mcp-server`](https://github.com/coolguy157/isaacsim-mcp-server). The offline report can check harness behavior, but it cannot establish physical rover motion, sensor delivery, or Action Graph correctness; see its guide for bridge limitations and [published interface acceptance](docs/interfaces.md).
 
 ```mermaid
 flowchart LR
@@ -79,6 +69,8 @@ py -m pytest tests/test_agentic_harness.py
 ---
 
 ## Prerequisites & Environment
+
+> **Why Windows + WSL 2?** NVIDIA Isaac Sim 6.1 runs natively on the Windows host for RTX GPU rendering and PhysX, while ROS 2 Humble and Docker run inside WSL 2 (Ubuntu 22.04), communicating across the host boundary over Fast DDS.
 
 * **Host OS:** Windows 10/11 with WSL 2 (Ubuntu 22.04)
 * **GPU:** NVIDIA RTX (Driver 535+)
@@ -140,10 +132,16 @@ The topic list above is a quick check; it does not cover mode-specific owners,
 frames, optional outputs, or current acceptance limits. See the
 [published-interface catalog](docs/interfaces.md) before evaluating a stream.
 
-### Visual Verification
+### Measured Performance & Caveats
 
-**Isaac Sim Viewport (Rover on Lunar DEM Terrain):**
-![Isaac Sim Viewport](docs/media/isaac_sim_viewport.jpg)
+Benchmarked on **NVIDIA RTX A4000 (16 GB VRAM)**, Isaac Sim 6.1, Windows 11 + WSL 2 Ubuntu 22.04 (`rmw_fastrtps_cpp`):
+
+* **Physics backend:** Switched from GPU dynamics (12.3–14.9 FPS against the 1.3M-triangle terrain) to **CPU dynamics + MBP broadphase** as the scene and launcher default.
+* **Full-GUI Kit (real-time rendering):** **~45 FPS** (**40.0–44.7 FPS** with 10 Hz OAK enabled); **56.0–61.7 FPS** with `-NoOak` (or **57.0–57.7 FPS** with `useFastMode=false`).
+* **Headless powered sand:** **63–69 FPS** (14.5–15.8 ms/frame) with 10 Hz OAK, 10 Hz lidar, and single drive graph.
+* **1280×800/30 Hz Nav2 + RTAB-Map headless benchmark:** **30.21 Kit FPS** while routing; `/scan` delivered ~5 wall Hz against its 10 Hz target, Nav2 logged planner-rate warnings, OAK depth is idealized renderer depth (not stereo matching), and a distinct RTAB-Map visual-odometry node is not currently launched. RGB error in terrain evaluation is conditional because the current reference terrain has no calibrated vertex colors. See [Benchmarking](docs/benchmarking.md), [Performance Analysis](docs/performance-analysis.md), and [Known Issues](docs/known-issues.md).
+
+### Visual Verification
 
 **Point Cloud & Camera Synchronization Diagnostics:**
 ![ROS 2 Camera Sync Warning](docs/media/ros2_camera_sync_warning.jpg)
