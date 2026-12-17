@@ -48,6 +48,17 @@ For repeatable Kit, camera, ROS, GPU, and Tracy measurements, follow the
 
 If any Isaac Sim/Kit process is already running, the launcher leaves its scene and environment untouched. This protects unsaved work but means a new `-Scene`, `-SandDeformation`, `-CpuPhysics`, `-GpuPhysics`, `-NoOak`, ROS domain, or middleware setting cannot take effect until you save and close the existing Kit process, then relaunch. The launcher creates a checked `_aiaa_rover_simulation_repo` junction under the Isaac installation because Kit's `--exec` parser does not accept the repository's spaced path reliably.
 
+## Manual drive probe
+
+With `scenes/Rover_Simulation.usd` open, press **Stop** and then **Play** to reset the rover. Stop joystick teleop or Nav2 if either owns `/cmd_vel`. In **Windows PowerShell 5.1**, run these as two separate commands; the wrapper avoids nested `bash -lc` quoting:
+
+```powershell
+wsl.exe -d Ubuntu --exec docker start aiaa_rover_dev
+wsl.exe -d Ubuntu --exec docker exec aiaa_rover_dev bash /opt/rover/scripts/run_drive_probe.sh
+```
+
+The probe publishes forward, reverse, left, and right commands for four wall seconds each, sends zero velocity between phases and at exit, and prints `/odom` before and after each phase. To test just forward movement, append `--only forward` to the second command. `--phase-seconds 4`, `--linear-speed 0.15`, and `--angular-speed 0.35` are the defaults. The script reports endpoint odometry; it does not record per-wheel contact traces. The container must already exist with the repository's `scripts/linux` bind mount and current DDS settings; `start_rover.ps1` provisions it, but its teleop process should be stopped before this probe.
+
 ## Sand launch
 
 The sand candidate is generated and ignored by Git. Close any open Isaac stage first. Then, from the repository root:

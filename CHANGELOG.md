@@ -6,6 +6,13 @@ verification or remaining limit. See [AGENTS.md](AGENTS.md).
 
 ## Unreleased
 
+### 2026-12-16 — Make the manual drive probe work in Windows PowerShell 5.1
+
+- **Tackled:** Provide a pasteable command for running the Conveyor Rover's ROS movement test from Windows PowerShell 5.1.
+- **Problem and services:** PowerShell 5.1 removed the inner quotes in the prior nested `wsl.exe` / Docker / `bash -lc` example, so Bash received `source` without `/opt/ros/humble/setup.bash` and the rover ROS container never started the drive probe.
+- **Fix:** Added `scripts/linux/run_drive_probe.sh` to source ROS Humble inside the mounted container and forward probe arguments without nested quoting. Documented separate PowerShell commands in `docs/setup/launch.md` and linked them from `docs/rover.md`; updated the container script-mount description.
+- **Verification and limits:** Checked the wrapper through Windows PowerShell 5.1 with `--help`, confirming that the container loaded ROS Python and accepted probe arguments. The help check did not publish `/cmd_vel` or measure motion; the prior live drive and contact results remain in the dated handling diagnostic. Existing teleop or Nav2 publishers must be stopped before a drive run.
+
 ### 2026-12-16 — Make the Conveyor Rover the canonical simulation rover
 
 - **Tackled:** Replace the active Jackal with the Conveyor Rover Chassis in the LunaLab simulation and select `scenes/Rover_Simulation.usd` by default.

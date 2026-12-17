@@ -10,7 +10,7 @@
 | Joystick | `/dev/input` bind mount and `c 13:* r` device cgroup rule in the current working Compose file | Launcher chooses one or two WSL-visible `jsN` devices and checks container access; device IDs go to ROS launch |
 | Config mount | `../config:/opt/rover/config:ro` | Teleop, Nav2, and waypoint runner read YAML |
 | Workspace mount | `../ros2/cometbot_ws:/workspace` | Container builds the Humble package at startup |
-| Script mount | `../scripts/linux:/opt/rover/scripts:ro` | Camera synchronization probe and mesh export helper |
+| Script mount | `../scripts/linux:/opt/rover/scripts:ro` | Camera synchronization probe, `run_drive_probe.sh` ROS environment wrapper, and mesh export helper |
 | DDS profile | `fastdds_tcp_dynamic_wsl.xml` in the container; `fastdds_tcp_dynamic_windows.xml` for Isaac Sim | Supports multiple local ROS participants and 1280×800 RGB/depth delivery across Windows–WSL; the older UDP-only profile is retained as a historical file, not selected by the launchers |
 
 The image installs RTAB-Map, Nav2, and the depth processing tools in addition to teleop. The Windows launcher uses Docker **inside WSL**; the Windows CLI may select another Docker context. `cometbot_dev` is a separate legacy container and must not run duplicate command publishers on the same domain. See [WSL/Docker setup](../docs/setup/wsl-docker.md), [ROS flow](../docs/ros2.md), [mapping](../docs/mapping.md), and [launch](../docs/setup/launch.md).
