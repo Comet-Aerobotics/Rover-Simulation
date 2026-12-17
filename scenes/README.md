@@ -1,34 +1,15 @@
 # USD scenes
 
-`CAMERASYNCSSMOETIMES.usd` is the only tracked scene and the current source of
-truth for the rover, OAK camera, LunaLab terrain, lidar, and Action Graphs. The
-Windows scene picker selects it automatically even when generated derivatives
-are present. Record its revision and launch mode with every test result.
-It saves the 1280×800 OAK render product, 30 Hz camera tick, matching pinhole
-intrinsics, repaired drive graph, and a 24-hour playback range. The launcher
-selects Minimal Textured rendering and matched dynamic TCP camera transport;
-those process settings are not baked into the USD. See
-[performance analysis](../docs/performance-analysis.md) for the live target
-check and visual tradeoff.
+`Rover_Simulation.usd` is the canonical LunaLab simulation. The Windows launcher, mapping launcher, scene picker, sand builder, and diagnostics select this file. It is a flattened, standalone USD with the environment, transferred sensor/control graphs, and `/Rover`; `/jackal` and all paths targeting it are absent. `CAMERASYNCSSMOETIMES.usd` and `conveyor_rover_chassis.usd` are preserved source assets, not composition dependencies of the canonical scene.
 
-The scene authors Isaac-side publishers and the `/cmd_vel` subscriber graph.
-Mapping mode adds `/joint_states` and changes odometry ownership in memory via
-the launcher hook. See the [published interface contract](../docs/interfaces.md)
-for the full ROS topic/frame map and acceptance state.
+The Conveyor Rover Chassis geometry came from `Box/Comet Aerobotics/CAD - 2026-2027/11-25-2026/Conveyor Rover Chassis.SLDASM` as modified December 7, 2026. SolidWorks 2025 exported STEP and Isaac Sim 6.1's HOOPS converter made the CAD source USD. Its source coordinates are centimeters with CAD Y vertical. The canonical scene embeds original CAD detail in five merged render meshes: body and four articulated wheels. The body has a box collider and each wheel has a 0.155 m sphere collider, matching the visual tread outer radius. These are performance oriented contact approximations; spheres extend farther sideways than the 0.12 m visual tires. Excavator, chain, and conveyor geometry remain visual-only because mass, joints, and actuator specifications have not been provided.
 
-The canonical root composes [`rover_rgb_material.usda`](rover_rgb_material.usda)
-to bind the terrain to a project-local diffuse material. Keep this sublayer
-alongside the scene so the ground appearance does not depend on missing texture
-files.
+The source CAD USD supplies visible geometry and approximately 0.58 m physical left-to-right wheel-center spacing. An instance-aware traversal found no physics joints or mass APIs. The four `MidSup` linear-bearing names do not establish wheel suspension travel. Loaded tire radius, compliance, motor limits, operating mass, and center of mass still require mechanical measurements; the saved simulation's rigid wheel mounts are not evidence that the physical rover lacks suspension.
 
-`terrain/build_sand_scene.py` can generate the Git-ignored
-`CAMERASYNCSSMOETIMES_SAND_CANDIDATE.usd` beside the source for optional rut
-experiments. The generated file is a derivative, not a second maintained
-scene. Its camera topics and graphs come from the canonical source at build
-time. Rebuild it after canonical USD changes if sand mode needs those changes.
-The sand launcher rejects a derivative older than the canonical scene.
+The scene retains the OAK camera, VLP-16 lidar, `/cmd_vel` drive graph, TF, odometry, and `/clock` routes from the prior simulation. The rover has a 0.155 m wheel radius and 0.58 m physical wheel separation. The differential controller and ROS wheel odometry use a provisional 1.5 m effective track to compensate for skid-steer slip. The authored 53.092 kg chassis plus four 0.477 kg wheels is a **provisional simulation mass** carried from the previous rover; it is not a measured mass of this CAD assembly. See [rover](../docs/rover.md), [sensors](../docs/sensors.md), and [interfaces](../docs/interfaces.md).
 
-The older 55 kg scene used by historical performance and controller probes is
-no longer in this directory. Its results do not establish the current scene's
-mass, handling, or sensor performance. See [launch](../docs/setup/launch.md),
-[terrain](../docs/terrain.md), and [mapping](../docs/mapping.md).
+On December 16, 2026, a fresh Isaac Sim 6.1 GUI launch of this saved scene with CPU PhysX/MBP, Minimal Textured rendering, and 1280×800 OAK at 30 Hz measured 65.2 Kit updates/s over 15 wall seconds; the historical Jackal measured 50.2 in a separate same-mode 15-second run without ROS subscribers. A separate 15-second WSL/Docker probe received RGB, depth, both CameraInfo topics, `/scan`, `/clock`, `/odom`, and `/tf`, including all four wheel frames. A real-terrain movement probe moved in all four commanded directions, but the [time-series handling diagnostic](../docs/handling-diagnostic-2026-12-16.md) found a forward stall at a depression and large actual-wheel-speed fluctuations under constant targets. Full navigation and physical handling calibration remain open. Logs and traces are in ignored `work/` on this workstation.
+
+`CAMERASYNCSSMOETIMES_WITH_CONVEYOR_ROVER.usd` is an earlier two-rover visual preview, not the canonical scene. `CAMERASYNCSSMOETIMES.usd` is a historical Jackal baseline; launch `Rover_Simulation.usd` for current work. `terrain/build_sand_scene.py` generates the optional, ignored `Rover_Simulation_SAND_CANDIDATE.usd` beside the canonical scene. Rebuild it after canonical changes and verify it separately before claiming sand behavior for the new rover.
+
+From the repository root, launch a fresh Isaac Sim process with `./scripts/windows/start_isaac_sim.ps1`, then press **Play**. The launcher selects Minimal Textured rendering, ROS Humble/Fast DDS, and CPU PhysX/MBP by default. These process settings are not all baked into the USD. See [launch](../docs/setup/launch.md).

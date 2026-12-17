@@ -26,7 +26,7 @@ From the repository root:
 ```powershell
 py -m pip install -e ".[terrain,usd-audit]"
 py terrain/generate.py --output work/terrain_rebuild.npz
-py terrain/validate.py scenes/CAMERASYNCSSMOETIMES.usd
+py terrain/validate.py scenes/Rover_Simulation.usd
 ```
 
 Use Isaac Sim's `python.bat` to build/validate a sand stage if standalone USD bindings are unavailable. Keep outputs beside their source USD to preserve relative references, and do not overwrite a user-edited working scene. The runtime that changes tiles during Play lives in [`isaac/terrain/sand_runtime.py`](../isaac/terrain/sand_runtime.py).

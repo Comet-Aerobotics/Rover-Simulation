@@ -1,54 +1,37 @@
 # Rover model and motion
 
-The selected robot is a local Jackal USD asset composed under `/jackal`. Its body, four wheel links, collision shapes, revolute joints, and sensor mounts are in the USD hierarchy. ROS supplies a desired planar velocity; an Isaac Sim differential controller turns it into wheel commands. The saved scene, not `config/simulation.yaml`, determines the actual physics values at runtime.
+The canonical [Rover Simulation scene](../scenes/Rover_Simulation.usd) embeds the team's [Conveyor Rover Chassis CAD asset](../scenes/conveyor_rover_chassis.usd) in the LunaLab environment. `/Rover` is the active articulation. The standalone saved USD contains no `/jackal` prim or paths targeting it; the preserved old scene is a historical source, not a runtime dependency.
 
-The [interface contract](interfaces.md) distinguishes the teleop/Nav2
-`/cmd_vel` sources, Isaac drive graph, teleop odometry, and mapping wheel
-odometry. This guide focuses on the physical path, geometry authority, and
-checks needed to judge rover motion.
-
-## Motion path
+## Drive and physics
 
 ```text
-/cmd_vel (linear.x, angular.z) → ROS2SubscribeTwist → BreakVector3
-  → DifferentialController → IsaacArticulationController
-  → four revolute wheel joints → contact with terrain and obstacles
+/cmd_vel (Twist: linear.x, angular.z) -> /Rover/ActionGraph
+  -> DifferentialController -> four articulation wheel joints
+  -> sphere wheel colliders -> LunaLab terrain
 ```
 
-| Part | Saved path or value | Why it matters |
+| Component | Saved path or value | Role |
 | --- | --- | --- |
-| Articulation root | `/jackal` | Target for wheel commands and pose reads |
-| Chassis | `/jackal/base_link` | Main mass and rover-mounted sensor parent |
-| Wheel links | `/jackal/{front,rear}_{left,right}_wheel_link` | Wheel pose and collision; sand runtime samples these links |
-| Wheel joint tokens passed to controller | `front_left_wheel`, `front_right_wheel`, `rear_left_wheel`, `rear_right_wheel` | These match the four composed revolute joints under `/jackal/base_link/` |
-| Active intended drive graph | `/jackal/ActionGraph` | Subscribes to `/cmd_vel`; radius 0.098 m, wheel separation 0.3755 m |
-| Imported standalone drive graph | `/jackal/ROS2_Graph/DriveGraph` | Kept active in the reusable Jackal asset, but inactive in composed rover scenes; it does not compete with the scene controller |
-| Wheel collision | Four cylinder colliders | Contact geometry is distinct from wheel render meshes |
+| Articulation root | `/Rover` | Controller and pose target |
+| Chassis | `/Rover/base_link` | Main rigid body and sensor parent |
+| CAD body | `/Rover/base_link/CADBody/RenderProxy` | Original CAD geometry merged into one embedded render mesh; excavator and conveyor are visual-only |
+| Wheel links | `/Rover/{front,rear}_{left,right}_wheel_link` | Separate full-detail CAD wheel visuals and sphere colliders |
+| Wheel joints | `/Rover/base_link/{front,rear}_{left,right}_wheel` | Revolute, Y-axis joints recognized by the controller |
+| Drive geometry | 0.155 m tire and collider radius; 0.58 m physical left-right spacing | Measured from the imported CAD |
+| Effective steering track | 1.5 m | Empirical skid-steer controller and wheel-odometry setting; not a physical dimension |
+| Body contact | 0.53 × 0.36 × 0.25 m box | Approximation for the central chassis; excavator/conveyor remain visual-only |
+| Mass | 53.092 kg base + four 0.477 kg wheels | Provisional 55 kg simulation setting inherited from the old rover, **not** a measurement of the new CAD |
 
-The saved drive graph connects subscriber execution, direct linear velocity, angular velocity, and playback `deltaSeconds` to the differential controller. Direct linear velocity is correct at 1 meter per USD unit; the previous conversion node returned zero. A physical Stadia button-0 forward/reverse test moved the canonical rover, and a later 0.1 m/s probe moved odometry about 7 cm while the camera was active. The graph's numerical acceleration and speed limits have not been calibrated as SI limits; stopping distance and long route handling still need acceptance. [Action Graphs](isaac/action-graph.md) lists the graph and audit procedure.
+The CAD source uses centimeters with Y vertical and Z along its wheelbase. `/Rover/base_link/CADBody` scales it by 0.01 and rotates it into the Z-up, meter-based scene; the rover base frame points +X forward and +Y left. The saved scene embeds the original CAD geometry in merged meshes rather than referencing the CAD at runtime. Wheel joints use axle centers derived from the CAD geometry. The 0.155 m sphere wheel colliders match the tread's outer radius; the diagonal visual treads do not themselves collide with the rigid terrain. Spheres extend farther sideways than the 0.12 m visual tires. The 1.5 m effective track accounts for lateral scrub of four-wheel skid steering, while actual wheel spacing remains 0.58 m. It is a terrain-specific control calibration, not an assertion of physical geometry. [NVIDIA's Isaac performance guide](https://docs.isaacsim.omniverse.nvidia.com/6.0.0/reference_material/sim_performance_optimization_handbook.html) lists cylinders and spheres as wheel contact approximations. The saved scene has 60 physics steps/s; the launcher selects CPU PhysX/MBP by default. Mass, tire forces, and handling still need physical calibration.
 
-## Mass and physics variants
+The imported CAD establishes visible dimensions and approximate wheel-center spacing. A read-only traversal including instanced mesh proxies found no physics joints or mass properties. It does not specify loaded tire radius, compliance, wheel suspension travel, motor limits, or the new rover's operating mass and center of mass. Four parts named linear bearings are under `MidSup`; their names do not establish wheel suspension. The **simulation** has rigid wheel mounts, but this export does not prove the physical rover does. See the [handling diagnostic](handling-diagnostic-2026-12-16.md) before interpreting motion as hardware performance.
 
-| Scene | Authored base-link mass | Wheel mass | Interpretation |
-| --- | ---: | ---: | --- |
-| Canonical `scenes/CAMERASYNCSSMOETIMES.usd` | `53.092` kg | Four × `0.477` kg | Explicit 55 kg total, using the user's measured value. The base-link mass is authored in the scene root layer. |
-| Generated sand derivative | Copied from canonical | Same four wheel values | The current generated sand scene inherits the same 55 kg total. |
+A December 16 saved-USD triangle count found 3,109,416 triangles in the raw Conveyor CAD. The historical Jackal rig had 87,531 triangles, including 63,276 in the shared OAK enclosure and 24,255 in the body and wheels. An earlier heavily simplified rover visual was rejected because it looked jagged. The canonical scene preserves the original CAD geometry in five merged render meshes (body plus four wheels). The initial raw-CAD GUI run measured 14.47 Kit updates/s; separate diagnostics found expensive cylinder wheel contact. With sphere contact and merged visuals, the canonical scene measured 65.2 Kit updates/s over 15 wall seconds with lidar viewport drawing enabled. These comparisons implicate both draw-call/scene complexity and wheel-terrain collision cost; triangle count alone did not explain the slowdown.
 
-The user confirmed 55 kg as the modified rover's measured total mass. `config/simulation.yaml` retains this value under its legacy `estimated_total_mass_kg` key. The canonical USD now authors 53.092 kg on the base link and retains the four 0.477 kg wheel masses. PhysX still derives the base link's center of mass and inertia from the geometry because those values are not physically measured; contact and handling require runtime acceptance. The former 55 kg working candidate is no longer in the active scene directory.
+The CAD includes excavation and conveyor shapes but no verified actuator, bucket collision, material-transfer model, motor curve, or ROS interface. Those mechanisms are not controllable yet. The retained behaviors are drive, sensing, TF, odometry, and clock publication. See [Action Graphs](isaac/action-graph.md) and the [interface contract](interfaces.md).
 
-The stage is Z-up, 1 m per USD unit. The saved `/physicsScene` now uses CPU dynamics and MBP broadphase with 60 physics steps per second. A headless comparison found CPU dynamics substantially faster for this small rover scene while retaining powered motion. Use `-GpuPhysics` for a comparison launch; GUI handling and soil calibration still need acceptance. See [performance analysis](performance-analysis.md).
+## Verification
 
-## Checks to make after a change
+On December 16, 2026, the saved canonical scene ran in the Isaac Sim 6.1 GUI with CPU PhysX/MBP, Minimal Textured rendering, and 1280×800 OAK at 30 Hz. A 15-wall-second sample measured 65.2 Kit updates/s without ROS subscribers; a separate same-mode 15-second historical Jackal baseline measured 50.2. A separate 15-wall-second WSL/Docker subscriber check received 825 RGB and depth images each, 826 of each CameraInfo, 137 900-range scans, 826 clocks, 824 odometry messages, and 824 TF messages. A four-phase real-DEM probe moved in all commanded directions, but a subsequent time-series check exposed a forward stall at a depression and large gaps between constant wheel-speed targets and actual wheel speeds. Four wall seconds of command advanced about 11 simulation seconds, so endpoint motion alone did not establish normal handling. Unsaved trials of extra solver iterations, a finite motor-force cap, lower drive damping, and compliant wheel contact did not clear the forward stall; an unsaved spring-joint topology trial did not produce a valid articulation result. See the [dated handling diagnostic](handling-diagnostic-2026-12-16.md). Sustained mapping/Nav2, physical tire and motor calibration, and excavation/conveyor behavior remain open.
 
-| Test | Observe | If it fails, inspect |
-| --- | --- | --- |
-| Joint mapping | Four wheel DOFs present and commanded by one graph | Graph joint tokens, articulation target, referenced asset variant |
-| At rest | Wheels settle on visible terrain without persistent bounce or sinking | Body mass, wheel collision, terrain collider, overlapping obstacles |
-| Straight command | Base moves forward and wheels rotate in the expected direction | `/cmd_vel`, imported graph activation, wheel ordering, radius |
-| Turn command | Rover yaws in the commanded direction | Left/right order, angular axis mapping, wheel separation |
-| Sand traversal | Ruts form beneath contacted wheels and rover responds to them | Sand runtime readiness, tile collision, wheel pose/ground query |
-| Stop input | Motion command returns to zero after stale Joy input | Teleop's 0.5 s freshness timeout and ROS topic flow |
-
-Use `isaac/diagnostics/validate_action_graph.py` for saved graph structure and `isaac/diagnostics/runtime_acceptance.py` for a controlled runtime contact check. A structural pass cannot establish traction or safe driving. Record the exact scene variant and physics setting with every handling result.
-
-**Terms:** an *articulation* is the connected rigid-body/joint model; a *revolute joint* lets a wheel rotate about one axis; a *collider* is the contact shape PhysX uses; a *render mesh* is what the camera/viewport sees. These can disagree even when the scene looks correct.
+Run `isaac/diagnostics/validate_action_graph.py` in an Isaac Kit Python environment to audit saved routes. Launch the canonical scene using [launch instructions](setup/launch.md), press Play, and run `scripts/linux/drive_rover_probe.py` inside the ROS container for a visible forward/reverse/turn sequence. Check actual odometry deltas, wheel motion, `/scan`, RGB/depth/CameraInfo, TF, and `/clock` payloads independently. The historical December Jackal controller measurements do not establish handling for this new rover.

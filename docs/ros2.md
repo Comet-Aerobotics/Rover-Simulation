@@ -2,6 +2,12 @@
 
 ROS 2 Humble runs in `aiaa_rover_dev` under WSL/Docker. Isaac Sim runs on Windows with its ROS 2 Bridge. Both sides use Fast DDS (`rmw_fastrtps_cpp`) and normally domain 0. The default profiles use UDP discovery and dynamic TCP data transport so full-size camera images can cross Windows–WSL without the earlier UDP loss. The container has host networking in WSL and bind-mounts `/dev/input`; a Windows USB controller must also appear as `/dev/input/jsN` in WSL and be readable in the container. The launcher passes selected numeric device IDs to the Joy launch. The current working tree also supports an optional two-device layout for a split controller; the previously confirmed drive used a single controller.
 
+The canonical `scenes/Rover_Simulation.usd` now routes the ROS graphs through
+`/Rover`. A December 16, 2026 full-GUI probe delivered image, CameraInfo, scan,
+clock, odometry, and TF to WSL/Docker over 15 wall seconds. A separate
+`/cmd_vel` drive probe moved the rover, but a [time-series diagnostic](handling-diagnostic-2026-12-16.md) found a forward stall and erratic wheel-speed tracking at a depression. Joystick and mapping measurements later in this guide predate the
+Conveyor Rover unless explicitly stated otherwise.
+
 See [Published interfaces](interfaces.md) for the authoritative topic/frame
 contract, why each stream exists, its implementation owner, and current
 acceptance evidence. This guide expands the command, odometry, and runtime
@@ -44,7 +50,7 @@ The `start_mapping.ps1` scene hook connects the rover articulation to Isaac's
 `/joint_states`. The ROS node
 [`wheel_odometry.py`](../ros2/cometbot_ws/src/cometbot_control/cometbot_control/wheel_odometry.py)
 integrates the left and right wheel pairs and publishes `/odom` plus
-`odom → base_link`. Its wheel radius is 0.098 m and track width is 0.3755 m.
+`odom → base_link`. Its Conveyor Rover wheel radius is configured as 0.155 m and effective skid-steer track as 1.5 m. Physical wheel separation remains 0.58 m; the effective track is a provisional control/odometry calibration for rigid DEM slip. Mapping acceptance with the new rover remains open.
 In this mode, Isaac's pose-based odometry is moved to
 `/sim/ground_truth/odom` for evaluation. Normal teleoperation mode continues
 to use Isaac's pose-based `/odom` publisher. This ownership split prevents two
@@ -112,7 +118,7 @@ ros2 topic echo --once /joy
 ros2 topic echo --once /cmd_vel
 ```
 
-Run the `echo` commands while Isaac is playing and the controller is safely operated. A physical Stadia button-0 forward/reverse test moved the canonical rover, and the December 3 camera session showed one `/joy` publisher/subscriber and one `/cmd_vel` publisher/Isaac subscriber. The paired-controller path has not had the same physical end-to-end check. An already-running Kit process does not inherit a new ROS domain, renderer, or DDS profile; restart it when testing those settings. A topic name alone is not evidence of command delivery. The dynamic TCP profiles resolve the current Windows and WSL addresses at launch, rather than retaining a fixed old peer.
+Run the `echo` commands while Isaac is playing and the controller is safely operated. A physical Stadia button-0 forward/reverse test moved the previous Jackal rover, and the December 3 camera session showed one `/joy` publisher/subscriber and one `/cmd_vel` publisher/Isaac subscriber. The Conveyor Rover and paired-controller paths have not had the same physical-controller end-to-end check. An already-running Kit process does not inherit a new ROS domain, renderer, or DDS profile; restart it when testing those settings. A topic name alone is not evidence of command delivery. The dynamic TCP profiles resolve the current Windows and WSL addresses at launch, rather than retaining a fixed old peer.
 
 ## If a link fails
 

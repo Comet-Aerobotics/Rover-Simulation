@@ -34,7 +34,7 @@ when amending a commit so its description still matches the final diff.
 Follow [`docs/documentation-conventions.md`](docs/documentation-conventions.md)
 for current versus historical behavior, source ownership, and measured versus
 configured rates. The canonical scene is
-`scenes/CAMERASYNCSSMOETIMES.usd`; temporary Kit edits and generated sand
+`scenes/Rover_Simulation.usd`; temporary Kit edits and generated sand
 scenes are not evidence of a saved-scene change. Use the repository-defined
 Isaac Sim MCP in `.agents/mcp_config.json` for live Isaac inspection or
 control, and record the launch mode and test duration with performance claims.

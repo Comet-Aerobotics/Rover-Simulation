@@ -4,10 +4,18 @@
 must each deliver 30 distinct frames per wall-clock second at 1280 × 800 while
 Isaac Sim sustains at least 30 application frames per wall-clock second and
 simulation time advances at least as fast as wall time. Verify image timestamp
-pairing separately. A clean launch using Minimal Textured rendering passed this
-target on December 3; historical 10 Hz and smaller image values below describe
-earlier experiments. See
+pairing separately. A December 16 named-canonical GUI/WSL probe received over
+30 messages/s for each stream over 15 wall seconds; timestamp pairing and
+mapping-load performance remain to be checked. Historical
+10 Hz and smaller image values below describe earlier experiments. See
 [performance analysis](performance-analysis.md).
+
+On December 16, 2026, a fresh full-GUI launch of the named canonical scene
+delivered 1280×800 RGB and depth images, both CameraInfo topics, 900-range
+`/scan`, `/clock`, `/odom`, and `/tf` to WSL/Docker over 15 wall seconds. The
+probe counted 807 RGB and depth images each, 808 of each CameraInfo, 135
+scans, 808 clocks, 807 odometry, and 806 TF messages. This establishes topic
+delivery in that launch mode; image content and timestamp pairing remain open.
 
 Sensors are prims in the saved canonical USD. Action Graph nodes create render products or read sensor/pose data and publish ROS 2 messages during playback. A visible camera or lidar model alone does not prove that a ROS topic is publishing useful data; topic delivery and image content depend on the running stage and bridge.
 
@@ -24,7 +32,7 @@ On a rover, RGB can support visual inspection, object detection, and terrain cla
 
 | Item | Saved value or path | Use and limit |
 | --- | --- | --- |
-| Camera prim | `/jackal/base_link/DM9098Pro_enclosure/OAK_D_Pro_RGB` | Camera attached to the rover enclosure |
+| Camera prim | `/Rover/base_link/DM9098Pro_enclosure/OAK_D_Pro_RGB` | Camera attached to the rover enclosure |
 | Active camera graph | `/ActionGraph` | Creates a 1280 × 800 render product in the saved canonical scene and publishes RGB, depth, and camera info |
 | RGB image | `/oak/rgb/image_raw` | `sensor_msgs/msg/Image`; inspect pixels and timestamps, not topic existence alone |
 | Depth image | `/oak/depth` | `sensor_msgs/msg/Image`; inspect encoding, units, and invalid pixels in the consumer |
@@ -37,27 +45,27 @@ The stage also contains two infrared camera prims under `camera_link`, a `third_
 
 This simulation currently models an OAK-like **output interface**, not the OAK-D Pro's complete sensing process. The active graph renders one rover-mounted camera viewpoint and derives RGB and depth images from Isaac Sim's scene renderer; it does not stereo-match the two infrared prims, project IR dots, model low-texture depth failures, emulate the onboard DepthAI processor, or publish an OAK IMU stream. Rendered depth is therefore an idealized geometry measurement, not a validated prediction of real OAK stereo accuracy on sand. The camera model and CameraInfo still require content and calibration acceptance before using them for physical sensor validation.
 
-The launcher sets the OAK prim's `omni:sensor:tickRate` to 30 Hz in memory unless `ROVER_OAK_TICK_RATE_HZ` selects another rate. `ROVER_OAK_RESOLUTION` defaults to `1280x800`; the helper scales `fx`, `fy`, `cx`, `cy`, and CameraInfo image size with an override. Minimal Textured rendering is the throughput default; it preserves textured color and depth but simplifies lighting and materials. The clean 30-second run measured 38.8 Kit FPS and 38.6 Hz RGB/depth wall delivery with exact CameraInfo pairing. `-NoOak` disables the active OAK graph before Play for controller-only work; lidar, TF, clock, and driving remain. See the historical [acceptance record](acceptance-2026-12-01.md) and current [performance analysis](performance-analysis.md).
+The launcher sets the OAK prim's `omni:sensor:tickRate` to 30 Hz in memory unless `ROVER_OAK_TICK_RATE_HZ` selects another rate. `ROVER_OAK_RESOLUTION` defaults to `1280x800`; the helper scales `fx`, `fy`, `cx`, `cy`, and CameraInfo image size with an override. Minimal Textured rendering is the throughput default. The saved canonical scene measured 65.2 Kit FPS over 15 wall seconds without ROS subscribers and delivered 825 RGB and depth images each over a separate 15-second WSL/Docker probe. The prior Jackal figures describe a different historical workload. `-NoOak` disables the active OAK graph before Play for controller-only work; lidar, TF, clock, and driving remain. See the historical [acceptance record](acceptance-2026-12-01.md) and [performance analysis](performance-analysis.md).
 
 ## VLP-16 lidar and visualization
 
 | Item | Saved value or path | Use and limit |
 | --- | --- | --- |
-| Lidar prim | `/jackal/base_link/laser/Lidar` | Enabled PhysX lidar on the rover |
-| Publish graph | `/jackal/ROS2_Graph/LiDARGraph` | Reads lidar beams and publishes `sensor_msgs/msg/LaserScan` on `/scan` |
+| Lidar prim | `/Rover/base_link/laser/Lidar` | Enabled PhysX lidar on the rover |
+| Publish graph | `/Rover/ROS2_Graph/LiDARGraph` | Reads lidar beams and publishes `sensor_msgs/msg/LaserScan` on `/scan` |
 | Horizontal field of view / resolution | 360° / about 0.4° | Saved sensor configuration |
 | Vertical field of view / resolution | 40° / about 2.7° | Saved sensor configuration; `/scan` is still a 2D ROS message |
 | Rotation rate | 10 Hz | Shared asset setting; a full 900-range scan was received with `scan_time = 0.1 s` |
-| Viewport display | `drawLines = true`, `drawPoints = true` | Controls visible rays/hits; separate from `/scan` delivery |
+| Viewport display | `drawLines = true`, `drawPoints = true` | Preserves the historical Jackal viewport rays/hits; separate from `/scan` delivery |
 
-The shared Jackal lidar USD was edited to enable ray and point drawing. Reload the stage after saving unrelated edits to see those asset settings. An actual `/scan` message reached WSL; the current viewport appearance still needs direct GUI acceptance. This repository does not document an active lidar point-cloud publisher.
+The saved canonical lidar preserves ray and point drawing. The December 16 WSL/Docker run received 135 900-range scans over 15 wall seconds before the visual overlay was restored; ROS scan delivery is independent of drawing. This repository does not document an active lidar point-cloud publisher.
 
 ## TF, odometry, and simulation clock
 
 | Graph | Data path | Check |
 | --- | --- | --- |
-| `/jackal/ROS2_Graph/TFGraph` | Pose-derived `/odom` and transforms in normal mode; `/sim/ground_truth/odom` without Isaac's raw odom TF in mapping mode | Inspect frame names and continuity |
-| `/jackal/ROS2_Graph/ClockGraph` | Simulation time → `/clock` | Verify it advances only during Play |
+| `/Rover/ROS2_Graph/TFGraph` | Pose-derived `/odom` and transforms in normal mode; `/sim/ground_truth/odom` without Isaac's raw odom TF in mapping mode | Inspect frame names and continuity |
+| `/Rover/ROS2_Graph/ClockGraph` | Simulation time → `/clock` | Verify it advances only during Play |
 | `/ROS2_Connection_Test` | Connection-test clock → `/isaac_test_clock` | Does not publish a second `/clock` |
 
 A prior `/tf` sample contained laser and camera frames despite earlier PoseTree warnings. The mapping launch adds `base_link → oak_d_optical_frame` from the canonical camera mount. Verify the full TF tree during a drive. Camera and lidar graphs also depend on the ROS 2 Bridge, matching domain/middleware, and a playing timeline. See [mapping](mapping.md) for TF ownership.

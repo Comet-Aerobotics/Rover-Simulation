@@ -1,7 +1,7 @@
 # Lesson 01: OpenUSD Scene Composition & PhysX Dynamics
 
 ## Overview
-In this lesson, you will explore the canonical USD stage (`scenes/CAMERASYNCSSMOETIMES.usd`), understand how NVIDIA Isaac Sim composes robot and environment assets using OpenUSD, and verify physics collider and mass properties.
+In this lesson, you will explore the canonical USD stage (`scenes/Rover_Simulation.usd`), understand how NVIDIA Isaac Sim composes robot and environment assets using OpenUSD, and verify physics collider and mass properties.
 
 The stage owns its saved geometry, physics, and sensor/drive Action Graphs. For
 the live ROS topics, publisher owners, launch-time changes, and evidence, see
@@ -14,13 +14,13 @@ saved-stage structure from a playing ROS runtime.
 
 ### OpenUSD Stage Hierarchy
 In OpenUSD, 3D scenes are composed of primitive objects called **Prims**. The rover simulation organizes prims hierarchically:
-* `/jackal`: The root robot prim referencing the Jackal chassis, wheel revolute joints, and sensors.
+* `/Rover`: The root Conveyor Rover articulation with four wheel links and transferred sensors. The saved stage has no `/jackal` prim.
 * `/Lunalab/Terrain/terrain_mesh`: The 1 cm digital elevation model (DEM) representing lunar surface topography.
 * `/ActionGraph`: The Omniverse OmniGraph network translating between ROS 2 topics and Isaac Sim sensor/actuation nodes.
 
 ### Physics: Approximation Modes & Vehicle Mass
 * **Terrain Collision**: The lunar terrain uses `physics:approximation = "none"`, meaning contact is computed directly against the irregular triangle mesh. Applying a convex hull to terrain would bridge depressions and make the rover appear to float.
-* **Mass Configuration**: The canonical scene authors 53.092 kg on `/jackal/base_link` plus four 0.477 kg wheels, for the user-confirmed 55 kg total. Center of mass and inertia remain geometry-derived and are not physically calibrated.
+* **Mass Configuration**: The canonical scene authors a provisional 53.092 kg on `/Rover/base_link` plus four 0.477 kg wheels, totaling 55 kg. This inherited value is not a measurement of the Conveyor Rover; center of mass and inertia remain uncalibrated.
 
 ---
 
@@ -33,8 +33,8 @@ Launch the simulation from PowerShell:
 ```
 
 ### Step 2: Audit Scene Prims
-1. In the **Stage Tree** panel (top right), expand `/jackal`.
-2. Select `/jackal/base_link` and look at the **Property** panel under `Physics`:
+1. In the **Stage Tree** panel, expand `/Rover`.
+2. Select `/Rover/base_link` and look at the **Property** panel under `Physics`:
    * Notice whether `Mass` is authored or inherited.
 3. Select `/Lunalab/Terrain/terrain_mesh`:
    * Confirm `Collision Enabled` is checked and `Approximation` is set to `None`.
@@ -43,11 +43,11 @@ Launch the simulation from PowerShell:
 Use the USD-backed Action Graph audit to check authored wiring:
 ```powershell
 py -m pip install -e ".[usd-audit]"
-py isaac/diagnostics/validate_action_graph.py --local-jackal scenes/CAMERASYNCSSMOETIMES.usd
+py isaac/diagnostics/validate_action_graph.py scenes/Rover_Simulation.usd
 ```
 
 For scene inventory and physics properties, run
-`py isaac/diagnostics/inspect_stage.py scenes/CAMERASYNCSSMOETIMES.usd`.
+`py isaac/diagnostics/inspect_stage.py scenes/Rover_Simulation.usd`.
 These are structural/read-only checks; they do not prove contact, ROS
 publication, or movement. The similarly named agentic `onboarding` task uses
 mock bridge state by default and must not be treated as a live stage audit; see
@@ -60,8 +60,8 @@ the [agentic harness limitations](../agentic/README.md).
 ### Experiment: Compare a Mass Candidate Safely
 * **Action**: Create a separate 60 kg candidate from the canonical scene. This does not change the maintained scene:
   ```powershell
-  py isaac/diagnostics/set_rover_mass.py --total-mass-kg 60 --output "work/CAMERASYNCSSMOETIMES_60KG_CANDIDATE.usd"
-  py isaac/diagnostics/inspect_stage.py "work/CAMERASYNCSSMOETIMES_60KG_CANDIDATE.usd"
+  py isaac/diagnostics/set_rover_mass.py --total-mass-kg 60 --output "scenes/Rover_Simulation_60KG_CANDIDATE.usd"
+  py isaac/diagnostics/inspect_stage.py "scenes/Rover_Simulation_60KG_CANDIDATE.usd"
   ```
 * **Prediction**: The helper should keep the four authored wheel masses and place the remaining mass on the base link. How does the candidate compare to the canonical 55 kg mass?
 * **Verify**: Check the printed base and total mass. Do not replace or promote the canonical USD based on this structural check alone; contact, handling, and load distribution need runtime review. The helper refuses to overwrite an existing candidate.

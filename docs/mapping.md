@@ -1,11 +1,16 @@
 # Visual SLAM, navigation, and terrain evaluation
 
-This workflow uses the only tracked scene, `scenes/CAMERASYNCSSMOETIMES.usd`.
+This workflow selects the canonical `scenes/Rover_Simulation.usd`.
 Isaac Sim publishes simulated sensors and accepts `/cmd_vel`; ROS 2 Humble in
 `aiaa_rover_dev` integrates wheel encoder odometry and runs RTAB-Map mapping
 and Nav2.
 The OAK stream is RGB plus renderer-derived depth from one view. It is an
 idealized RGB-D sensor, not a simulated stereo-depth processor.
+
+The wheel-odometry geometry and camera static TF below were updated for the
+Conveyor Rover on December 15, 2026. Mapping, Nav2, and exported-map results
+later in this guide were measured with the prior Jackal scene and need fresh
+acceptance with `/Rover`.
 
 For the complete topic/frame ownership and evaluation artifact contract, see
 [Published interfaces](interfaces.md). This guide focuses on how mapping,
@@ -31,7 +36,7 @@ navigation, and terrain comparison are launched and configured.
 | `/isaac_test_clock` | Separate Isaac connection-test graph | Diagnostic only; `/clock` remains the simulation clock |
 
 The static `base_link → oak_d_optical_frame` transform is authored in
-`mapping.launch.py` as translation `(0.5, 0, 0.696)` metres and quaternion
+`mapping.launch.py` as translation `(0, -0.38, 0.55)` metres and quaternion
 `(0.56098553, -0.56098553, 0.43045933, -0.43045933)` in ROS `x,y,z,w`
 order. These values come from the canonical USD camera mount and must be
 rechecked if that mount changes.
@@ -52,7 +57,7 @@ in-memory TF edits over the canonical USD from Isaac's GUI.
 In mapping mode, the scene launch hook attaches Isaac's `JointStateGraph` and
 publishes `/joint_states` from articulation encoder state. The ROS package's
 `wheel_odometry` node integrates the mean angular speeds of the left and right
-wheel pairs using a 0.098 m wheel radius and 0.3755 m track width. It publishes
+wheel pairs using a 0.155 m wheel radius and provisional 1.5 m effective skid-steer track width (physical wheel spacing is 0.58 m). It publishes
 `nav_msgs/msg/Odometry` on `/odom` and the matching `odom → base_link` transform.
 RTAB-Map and Nav2 consume that odometry. This is dead reckoning, so wheel slip
 and integration error accumulate; RTAB-Map visual loop closure corrects its map

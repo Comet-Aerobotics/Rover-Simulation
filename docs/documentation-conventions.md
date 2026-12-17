@@ -41,7 +41,7 @@ checked.
 
 ## Source ownership and project names
 
-- `scenes/CAMERASYNCSSMOETIMES.usd` is the only maintained scene of record.
+- `scenes/Rover_Simulation.usd` is the only maintained scene of record.
   Generated sand scenes are disposable derivatives; archived/candidate scenes
   are not current runtime sources.
 - The saved USD owns composed prims, Action Graphs, and runtime-authored physics

@@ -22,7 +22,8 @@ timeline = omni.timeline.get_timeline_interface()
 if not timeline.is_playing():
     raise RuntimeError("Timeline must be playing before an application FPS probe")
 output = Path(stage.GetRootLayer().identifier).parent.parent / "work" / f"live_fps_{label}.json"
-camera = stage.GetPrimAtPath("/jackal/base_link/DM9098Pro_enclosure/OAK_D_Pro_RGB")
+robot_path = "/Rover" if stage.GetPrimAtPath("/Rover").IsValid() else "/jackal"
+camera = stage.GetPrimAtPath(robot_path + "/base_link/DM9098Pro_enclosure/OAK_D_Pro_RGB")
 graph_path = "/CameraActionGraph" if stage.GetPrimAtPath("/CameraActionGraph/CreateRP").IsValid() else "/ActionGraph"
 render_product = stage.GetPrimAtPath(graph_path + "/CreateRP")
 settings = carb.settings.get_settings()
@@ -30,7 +31,7 @@ metadata = {
     "label": label,
     "scene": stage.GetRootLayer().identifier,
     "camera_graph_active": stage.GetPrimAtPath(graph_path).IsActive(),
-    "camera_tick_hz": camera.GetAttribute("omni:sensor:tickRate").Get(),
+    "camera_tick_hz": camera.GetAttribute("omni:sensor:tickRate").Get() if camera.IsValid() else None,
     "width": render_product.GetAttribute("inputs:width").Get() if render_product.IsValid() else None,
     "height": render_product.GetAttribute("inputs:height").Get() if render_product.IsValid() else None,
     "stage_time_codes_per_second": stage.GetTimeCodesPerSecond(),

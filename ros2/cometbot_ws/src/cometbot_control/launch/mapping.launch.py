@@ -8,7 +8,7 @@ from launch_ros.actions import Node
 
 def generate_launch_description():
     # USD camera -Z is forward and +Y is up. The ROS optical frame is +Z
-    # forward, +X right, +Y down. Values are relative to /jackal/base_link.
+    # forward, +X right, +Y down. Values are relative to /Rover/base_link.
     # Recompute if the canonical camera mount changes.
     optical_tf = Node(
         package="tf2_ros",
@@ -43,8 +43,8 @@ def generate_launch_description():
         parameters=[{
             "use_sim_time": True, "joint_states_topic": "/joint_states",
             "odom_topic": "/odom", "odom_frame": "odom",
-            "base_frame": "base_link", "wheel_radius_m": 0.098,
-            "track_width_m": 0.3755,
+            "base_frame": "base_link", "wheel_radius_m": 0.155,
+            "track_width_m": 1.5,
         }],
     )
     slam = Node(

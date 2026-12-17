@@ -83,7 +83,7 @@ def validate(scene: Path) -> list[str]:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("scene", nargs="?", default="scenes/CAMERASYNCSSMOETIMES.usd", type=Path)
+    parser.add_argument("scene", nargs="?", default="scenes/Rover_Simulation.usd", type=Path)
     args = parser.parse_args()
     issues = validate(args.scene)
     for issue in issues: print(f"ERROR: {issue}")

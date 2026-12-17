@@ -14,8 +14,8 @@ import numpy as np
 
 @dataclass(frozen=True)
 class SoilParameters:
-    wheel_radius_m: float = 0.098
-    wheel_width_m: float = 0.080
+    wheel_radius_m: float = 0.155
+    wheel_width_m: float = 0.120
     contact_length_m: float = 0.120
     reference_load_n: float = 135.0
     reference_sinkage_m: float = 0.006

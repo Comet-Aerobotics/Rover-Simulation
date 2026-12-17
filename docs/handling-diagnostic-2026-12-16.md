@@ -1,0 +1,43 @@
+# Conveyor Rover handling diagnostic — December 16, 2026
+
+## Test and scope
+
+The saved `scenes/Rover_Simulation.usd` ran in the Isaac Sim 6.1 full GUI with CPU PhysX/MBP, Minimal Textured rendering, the 1280×800 OAK at 30 Hz, and the rigid LunaLab DEM. Each test reset the simulation, then published ROS 2 `/cmd_vel` from the WSL/Docker container. The four-phase script held each command for four **wall** seconds. The GUI advanced roughly 10–11.5 **simulation** seconds per command. A temporary, unsaved Kit probe sampled all four articulation joint targets and velocities, wheel centers, terrain raycasts, and body pose about every 0.1 wall seconds. A repeat added four unsaved contact sensors, and a separate forward-only repeat captured raw contact normals and forces. The temporary sensors and probes were never saved to the canonical USD.
+
+The first four-phase run reported about 0.51 m forward, 0.53 m reverse, +1.11 rad left, and -0.87 rad right in `/odom`. These endpoint deltas show that motion is possible, but they overstate handling quality when read against the four-wall-second command length: the simulation advanced about 11 seconds during each phase. At 0.15 m/s, an ideal no-slip forward phase would cover about 1.7 m. The measured root traveled 0.58 m during the forward command, about one third of that distance. At 0.35 rad/s, an ideal turn would be about 4 rad; measured root yaw was about +1.1 and -0.85 rad. These are approximate comparisons, because acceleration, deceleration, and rigid-terrain slip are present.
+
+## What happened at the depression
+
+During the forward command, the root advanced to world Y about -0.60 m and then moved only about 0.03 m over 4.5 simulation seconds. Raycasts showed the front-right terrain surface roughly 5–7 cm lower than nearby wheel paths. The rear-left wheel bottom was about 6 cm above the terrain and reported no contact during the stall. The front-right wheel touched the sloped terrain (mean contact-normal Z about 0.90) but carried only about 7 N on average. The front-left and rear-right contacts carried roughly 256 N and 269 N, respectively. Thus the crater produces a diagonal load transfer: one wheel hangs, one is lightly loaded on a slope, and two carry almost the whole rover.
+
+All four forward joint velocity targets stayed at **+0.968 rad/s**. In the stalled interval, the front-left and rear-right joints averaged **-0.62** and **-0.26 rad/s** while the lifted rear-left spun near its target. The controller is not varying its requested speeds; contact and the present rigid four-wheel articulation prevent the loaded wheels from tracking them. A visible tire tread is render geometry; its diagonal bars do not form the wheel collider. The saved contact shape is a 0.155 m sphere on each wheel.
+
+Reverse travel was also uneven. Its four joint targets stayed at **-0.968 rad/s**, but the front-right joint rotated in the opposite direction for roughly two thirds of steady-command samples in the run without added sensors. In the contact-sensor repeat, this wheel remained against the terrain while its center was about 3 cm above the terrain directly below it, consistent with side contact on the depression wall; its mean contact force was about 275 N in the steady reverse interval. The root still returned toward the start, so the endpoint distance alone concealed this behavior.
+
+For left and right turns, the four joint targets remained constant at **±1.694 rad/s**, with the signs appropriate to each side. Actual joint speeds varied substantially, briefly reversed, and differed even between front and rear wheels on the same side. Contact forces shifted between wheels throughout the turns. The 1.5 m effective steering track improved the turn direction and endpoint yaw compared with the earlier 0.58 m controller setting, but it does not solve wheel-speed tracking or validate the commanded yaw rate.
+
+## Controlled trials and their limits
+
+The following trials edited only the open Kit stage. Each reset to the saved rover's starting position and used the same rigid DEM, camera, lidar, ROS command path, and four-wall-second drive phases. Travel and yaw are measured during the command; simulation elapsed time varied with frame throughput. The contact-sensor runs and the trials without contact sensors are not a tightly paired statistical benchmark.
+
+| Trial | Forward root travel / simulation time | Reverse root travel | Left / right root yaw | Outcome |
+| --- | ---: | ---: | ---: | --- |
+| Saved rig, four-phase run | 0.58 m / 11.4 s | 0.49 m | +1.10 / -0.85 rad | Forward stall and uneven wheel speeds |
+| Articulation velocity solver iterations 4 → 16 | 0.59 m / 10.7 s | 0.22 m | +0.30 / -0.77 rad | Did not clear stall; reverse and left turn worsened in this run |
+| Wheel angular-drive maximum force ∞ → 30 N·m | 0.58 m / 10.7 s | 0.48 m | +1.14 / -0.87 rad | Similar behavior to saved rig |
+| Drive damping 10,000,000 → 10,000 with 30 N·m limit | 0.57 m / 10.3 s | Not run | Not run | Forward stall remained |
+| Wheel contact stiffness 25,000 N/m and damping 1,200 N·s/m | 0.57 m / 11.4 s | Not run | Not run | Forward stall remained |
+
+The compliant-contact trial restored the saved drive values and bound an unsaved physics material to the four sphere colliders. Its numerical values were diagnostic, not measured tire properties. A separate 15-wall-second GUI sample at 16 solver velocity iterations measured 66.9 Kit updates/s versus the earlier 65.2 updates/s saved-rig sample, both with CPU PhysX/MBP, Minimal Textured rendering, 1280×800 OAK at 30 Hz, and no ROS subscribers. This single unpaired comparison does not establish a performance improvement or limit under driving.
+
+An unsaved four-wheel spring-travel topology was also authored as a diagnostic, but Kit's live articulation still exposed only the original four wheel joints. A forced physics rebuild made Kit unresponsive. That trial has **no valid handling result**. Kit was restarted from the saved canonical scene, so no spring joints, trial material, or motor settings persisted. None of the tested solver, force, damping, or contact-material changes earned promotion to the saved USD. See NVIDIA's [joint-drive tuning guidance](https://docs.isaacsim.omniverse.nvidia.com/latest/robot_setup_tutorials/joint_tuning.html) and [PhysX compliant-contact description](https://nvidia-omniverse.github.io/PhysX/ovphysx/latest/simulation_setup/rigid_bodies.html) for the meaning of the tested settings.
+
+## What the CAD answers
+
+The imported `scenes/conveyor_rover_chassis.usd` gives the visual wheel and axle geometry: approximately 0.155 m tread outer radius, 0.12 m tread width, and 0.58 m left-to-right wheel-center spacing. A read-only USD traversal, including instance proxies, found 1,511 meshes and **no physics joints, rigid-body APIs, or mass APIs**. Names associated with four linear bearings occur under `MidSup`, not an identified wheel suspension. Their names alone do not establish wheel travel. The CAD import does not supply a loaded rolling radius, tire stiffness, motor torque or speed limits, a new-rover mass or center of mass, or tested rough-terrain mobility. These values need the mechanical team's specifications or measurements; the absence of a physics joint in this visual export does not prove the physical rover has no suspension.
+
+## Interpretation and next check
+
+The recorded evidence supports the reported bogging and wheel-speed changes. The forward stall coincides with the depression and loss of rear-left contact. It does **not** show a wheel continuously buried in deforming soil: this is a rigid DEM, and the wheel collider is a sphere. The high-force diagonal contacts and reverse wheel rotation are the immediate failure to investigate. The **saved simulation** has rigid wheel mounts, a provisional 55 kg inherited mass, 0.477 kg wheel masses, velocity-drive damping of 10,000,000, and unlimited drive force. Those settings have not been physically calibrated and do not establish a limitation of the physical rover. Once mounting travel, wheel construction, mass/center of mass, motor limits, and physical rough-terrain behavior are known, build and compare a physically justified rig against this baseline. Keep the full camera/lidar workload and measure both simulation time and wall time. Do not promote a controller-track adjustment alone as a traction fix.
+
+The local ignored `work/handling_trace.jsonl`, `work/handling_trace_contact.jsonl`, `work/handling_trace_forward.jsonl`, and `work/handling_trace.png` contain the sampled evidence. This diagnostic did not benchmark FPS or run Nav2.

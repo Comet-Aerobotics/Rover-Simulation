@@ -34,7 +34,7 @@ for path in sys.argv[1:]:
     print("colliders", len(colliders), "collider faces", sum(c[0] for c in colliders))
     print("top meshes", sorted(meshes, reverse=True)[:12])
     print("render products", products)
-    camera = stage.GetPrimAtPath("/jackal/base_link/DM9098Pro_enclosure/OAK_D_Pro_RGB")
+    camera = stage.GetPrimAtPath("/Rover/base_link/DM9098Pro_enclosure/OAK_D_Pro_RGB")
     for key in ("omni:sensor:tickRate", "omni:lensdistortion:opencvPinhole:imageSize"):
         attr = camera.GetAttribute(key)
         print(key, attr.Get() if attr else None)

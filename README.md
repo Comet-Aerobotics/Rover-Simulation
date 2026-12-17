@@ -2,14 +2,16 @@
 
 A rover simulation connecting the canonical LunaLab USD scene in NVIDIA Isaac Sim 6.1 to ROS 2 Humble in WSL/Docker, with live LLM control via our [Isaac Sim MCP Server fork](https://github.com/coolguy157/isaacsim-mcp-server).
 
-![Isaac Sim Viewport — Rover on Lunar DEM Terrain](docs/media/isaac_sim_viewport.jpg)
+![Historical Jackal viewport on Lunar DEM terrain](docs/media/isaac_sim_viewport.jpg)
+
+The image and the December 4 mapping benchmark below show the previous Jackal scene.
 
 ## Highlights
 
-* **Mapping and navigation:** RTAB-Map RGB-D mapping, wheel-encoder `/odom`, Nav2, and `W1 → W2 → W3` waypoints completed a 60-second headless 1280×800/30 Hz camera and real-time simulation benchmark (see [Expected Results & Verification](#expected-results--verification) and [benchmarking](docs/benchmarking.md) for throughput and caveats).
+* **Mapping and navigation:** On the historical Jackal scene, RTAB-Map RGB-D mapping, wheel-encoder `/odom`, Nav2, and `W1 → W2 → W3` waypoints completed a 60-second headless 1280×800/30 Hz camera and real-time simulation benchmark (see [Expected Results & Verification](#expected-results--verification) and [benchmarking](docs/benchmarking.md) for throughput and caveats).
 * **Terrain evaluation:** Exports the composed terrain mesh and RTAB-Map cloud/mesh, then compares aligned overlap with Chamfer distance and elevation RMSE.
-* **One scene of record:** `scenes/CAMERASYNCSSMOETIMES.usd` contains the Jackal rover, 1 cm LunaLab terrain, sensors, physics, and ROS Action Graphs.
-* **Control & perception:** Joystick teleop or Nav2 publishes `/cmd_vel` to the Isaac drive graph while Isaac publishes rendered RGB and depth on `/oak/*`, VLP-16 LaserScan on `/scan`, and `/clock` (~45 FPS in full-GUI real-time rendering mode with 10 Hz OAK).
+* **One scene of record:** `scenes/Rover_Simulation.usd` contains the Conveyor Rover Chassis in the 1 cm LunaLab terrain, with articulated wheels, OAK camera, lidar, physics, and ROS Action Graphs. The saved stage is standalone and contains no `/jackal` prim or references to it.
+* **Control & perception:** Joystick teleop or Nav2 publishes `/cmd_vel` to the Isaac drive graph while Isaac publishes rendered RGB and depth on `/oak/*`, VLP-16 LaserScan on `/scan`, and `/clock`. The current Conveyor Rover scene delivered these routes to WSL/Docker; drive handling still needs tuning.
 
 The [published interface contract](docs/interfaces.md) describes every current ROS topic, frame owner, export artifact, implementation path, and acceptance criterion. The [documentation index](docs/README.md) links the in-depth subsystem guides. Every commit must also update the [changelog](CHANGELOG.md) with the problem, affected service, fix, and verification; see [agent instructions](AGENTS.md).
 
@@ -26,7 +28,7 @@ and [mapping](docs/mapping.md) for launch, SLAM, navigation, and evaluation.
 ```mermaid
 flowchart LR
     DEM["Canonical LunaLab USD terrain"] --> GT["Ground-truth PLY"]
-    ISAAC["Isaac Sim: Jackal + OAK + lidar"] -->|"RGB-D, /scan, /clock"| RTAB["RTAB-Map RGB-D SLAM"]
+    ISAAC["Isaac Sim: Conveyor Rover + OAK + lidar"] -->|"RGB-D, /scan, /clock"| RTAB["RTAB-Map RGB-D SLAM"]
     ISAAC -->|"/joint_states"| WODOM["wheel_odometry"]
     WODOM -->|"/odom, odom → base_link"| RTAB
     RTAB -->|"/map, map → odom"| NAV["Nav2"]
@@ -114,8 +116,8 @@ To stop teleop nodes while leaving Isaac Sim open:
 
 Verify active topic rates and data across the Fast DDS bridge. The canonical
 camera is configured for 30 Hz RGB and depth at 1280×800. A 30-second clean
-launch with the tested Minimal Textured renderer delivered 38.6 images/s per
-stream, 38.8 Isaac updates/s, and 1.286× real-time simulation. Full RTX
+launch of the **previous Jackal scene** with the tested Minimal Textured renderer delivered 38.6 images/s per
+stream, 38.8 Isaac updates/s, and 1.286× real-time simulation. The named Conveyor Rover scene delivered RGB/depth, CameraInfo, a scan, `/clock`, `/odom`, and `/tf` to WSL/Docker over 15 wall seconds. A separate 15-second GUI sample measured 65.2 Kit updates/s, above a same-mode 50.2 updates/s historical Jackal baseline. A real-terrain drive check moved in all four commanded directions, but a [time-series diagnostic](docs/handling-diagnostic-2026-12-16.md) found a forward stall at a depression and erratic actual wheel speeds. Unsaved solver, motor-limit, drive-gain, and compliant-contact trials did not clear the stall; the CAD export lacks the mechanical data needed to rig a defensible suspension or tire model. Full RTX
 Real-Time appearance remains available with `-RenderMode RealTime` but did not
 meet the target consistently from a fresh launch. See [performance analysis](docs/performance-analysis.md).
 
@@ -134,7 +136,7 @@ frames, optional outputs, or current acceptance limits. See the
 
 ### Measured Performance & Caveats
 
-Benchmarked on **NVIDIA RTX A4000 (16 GB VRAM)**, Isaac Sim 6.1, Windows 11 + WSL 2 Ubuntu 22.04 (`rmw_fastrtps_cpp`):
+Historical **Jackal scene** benchmarks on **NVIDIA RTX A4000 (16 GB VRAM)**, Isaac Sim 6.1, Windows 11 + WSL 2 Ubuntu 22.04 (`rmw_fastrtps_cpp`). These figures are not acceptance of `Rover_Simulation.usd`:
 
 * **Physics backend:** Switched from GPU dynamics (12.3–14.9 FPS against the 1.3M-triangle terrain) to **CPU dynamics + MBP broadphase** as the scene and launcher default.
 * **Full-GUI Kit (real-time rendering):** **~45 FPS** (**40.0–44.7 FPS** with 10 Hz OAK enabled); **56.0–61.7 FPS** with `-NoOak` (or **57.0–57.7 FPS** with `useFastMode=false`).
@@ -182,8 +184,8 @@ To ensure this repository serves as an effective learning resource, we tested th
 | :--- | :--- | :--- |
 | **Rover does not move on `/cmd_vel`** | Isaac Sim is paused | Click **Play** in Isaac Sim; confirm `ROS_DOMAIN_ID=0` matches across host and Docker. |
 | **No gamepad detected** | WSL 2 controller node missing | Run `start_rover_all.ps1 -Mode Diagnostics`, then follow [remote controller setup](docs/setup/remote-controller.md); this repository does not install keyboard teleop. |
-| **Lidar `/scan` topic empty** | Sensor Action Graph disabled | Inspect `/jackal/ActionGraph` in Isaac Sim and verify `LiDARGraph` is enabled. |
-| **Images absent or wrong** | Camera render product uncomposed | Check OAK camera prim `/jackal/base_link/DM9098Pro_enclosure/OAK_D_Pro_RGB` and the `/ActionGraph` render product against the active launch resolution; the acceptance target is 1280×800. |
+| **Lidar `/scan` topic empty** | Sensor Action Graph disabled | Inspect `/Rover/ROS2_Graph/LiDARGraph` in Isaac Sim. |
+| **Images absent or wrong** | Camera render product uncomposed | Check OAK camera prim `/Rover/base_link/DM9098Pro_enclosure/OAK_D_Pro_RGB` and the `/ActionGraph` render product against the active launch resolution; the acceptance target is 1280×800. |
 
 ---
 
@@ -193,7 +195,7 @@ To ensure this repository serves as an effective learning resource, we tested th
 | :--- | :--- | :--- |
 | Scene layout, ownership, and variants | [Architecture](docs/architecture.md), [scenes](scenes/README.md) | Saved USD stage |
 | Elevation, rocks, contact, and sand ruts | [Terrain](docs/terrain.md), [environment](docs/environment.md) | `config/terrain.yaml`, `/Lunalab/Terrain/terrain_mesh` |
-| Rover mass, wheels, and drive mechanics | [Rover](docs/rover.md), [Action Graphs](docs/isaac/action-graph.md) | `/jackal`, `/jackal/ActionGraph` in USD |
+| Rover mass, wheels, and drive mechanics | [Rover](docs/rover.md), [Action Graphs](docs/isaac/action-graph.md) | `/Rover`, `/Rover/ActionGraph` in USD |
 | RGB/depth, lidar, TF, and clock | [Sensors](docs/sensors.md) | Camera/lidar prims and USD graphs |
 | Visual SLAM, Nav2, waypoints, and terrain metrics | [Mapping](docs/mapping.md) | `mapping.launch.py`, `navigation.launch.py`, `evaluation/` |
 | Controller mapping and ROS topics | [ROS 2](docs/ros2.md) | `config/{joy,controller,ros}.yaml`, `cometbot_control` |

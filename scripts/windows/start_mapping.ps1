@@ -30,7 +30,7 @@ $wslAddresses = @(& wsl.exe -d $distro --exec bash -lc 'hostname -I')
 if ($LASTEXITCODE -ne 0) { throw "Could not query WSL distro '$distro' for its local DDS address." }
 $ddsLocal = [regex]::Match(($wslAddresses -join ' '), '\b(?:\d{1,3}\.){3}\d{1,3}\b').Value
 if (-not $ddsLocal) { throw "WSL distro '$distro' has no IPv4 address for local DDS discovery." }
-$scene = Join-Path $repo 'scenes\CAMERASYNCSSMOETIMES.usd'
+$scene = Join-Path $repo 'scenes\Rover_Simulation.usd'
 if (-not (Test-Path -LiteralPath $scene -PathType Leaf)) {
     throw "Canonical scene is missing: $scene"
 }

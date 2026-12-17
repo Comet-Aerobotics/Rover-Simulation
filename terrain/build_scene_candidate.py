@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from terrain.generate import build_mesh, crop_pad, read_config
-DEFAULT_SOURCE = ROOT / "scenes/CAMERASYNCSSMOETIMES.usd"
+DEFAULT_SOURCE = ROOT / "scenes/Rover_Simulation.usd"
 DEFAULT_OUTPUT = ROOT / "scenes/CAMERASYNCSSMOETIMES_REBUILT_CANDIDATE.usd"
 
 

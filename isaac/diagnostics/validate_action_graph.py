@@ -4,7 +4,7 @@ from pathlib import Path
 from pxr import Gf, Usd, UsdGeom
 
 
-def validate(scene: Path, *, local_jackal: bool = False,
+def validate(scene: Path, *, local_jackal: bool = True,
              drive_only: bool = False) -> list[str]:
     stage = Usd.Stage.Open(str(scene))
     if not stage:
@@ -33,13 +33,13 @@ def validate(scene: Path, *, local_jackal: bool = False,
         if actual != [expected]:
             issues.append(f"{prim.GetPath()} {attr_name}: expected connection {expected}, got {actual}")
 
-    g = "/jackal/ActionGraph"
+    g = "/Rover/ActionGraph"
     main_drive = stage.GetPrimAtPath(g)
     if not main_drive.IsValid() or not main_drive.IsActive():
-        issues.append("Scene /jackal/ActionGraph is missing or inactive")
-    legacy_drive = stage.GetPrimAtPath("/jackal/ROS2_Graph/DriveGraph")
+        issues.append("Scene /Rover/ActionGraph is missing or inactive")
+    legacy_drive = stage.GetPrimAtPath("/Rover/ROS2_Graph/DriveGraph")
     if legacy_drive.IsValid() and legacy_drive.IsActive():
-        issues.append("Imported /jackal/ROS2_Graph/DriveGraph is active alongside the scene controller")
+        issues.append("Imported /Rover/ROS2_Graph/DriveGraph is active alongside the scene controller")
     sub = node(g+"/ros2_subscribe_twist", "isaacsim.ros2.bridge.ROS2SubscribeTwist")
     value(sub, "inputs:topicName", "/cmd_vel")
     scale = node(g+"/scale_to_from_stage_units", "isaacsim.core.nodes.OgnIsaacScaleToFromStageUnit")
@@ -59,8 +59,8 @@ def validate(scene: Path, *, local_jackal: bool = False,
     angular = node(g+"/break_3_vector", "omni.graph.nodes.BreakVector3")
     connection(angular, "inputs:tuple", g+"/ros2_subscribe_twist.outputs:angularVelocity")
     diff = node(g+"/differential_controller", "isaacsim.robot.wheeled_robots.DifferentialController")
-    value(diff, "inputs:wheelRadius", 0.098)
-    value(diff, "inputs:wheelDistance", 0.3755)
+    value(diff, "inputs:wheelRadius", 0.155)
+    value(diff, "inputs:wheelDistance", 0.58)
     connection(diff, "inputs:linearVelocity", g+"/break_3_vector_01.outputs:x")
     connection(diff, "inputs:angularVelocity", g+"/break_3_vector.outputs:z")
     connection(diff, "inputs:execIn", g+"/ros2_subscribe_twist.outputs:execOut")
@@ -73,9 +73,9 @@ def validate(scene: Path, *, local_jackal: bool = False,
     for path, joint in zip(token_paths, expected_joints):
         value(stage.GetPrimAtPath(path), "inputs:value", joint)
         if local_jackal:
-            joint_prim = stage.GetPrimAtPath("/jackal/base_link/" + joint)
+            joint_prim = stage.GetPrimAtPath("/Rover/base_link/" + joint)
             if not joint_prim or not joint_prim.IsValid() or joint_prim.GetTypeName() != "PhysicsRevoluteJoint":
-                issues.append(f"Local Jackal wheel joint is missing or not revolute: /jackal/base_link/{joint}")
+                issues.append(f"Rover wheel joint is missing or not revolute: /Rover/base_link/{joint}")
     for suffix, token_pair in (("", token_paths[:2]),("_01", token_paths[2:])):
         arr=node(g+"/make_array"+suffix,"omni.graph.nodes.ConstructArray")
         value(arr,"inputs:arraySize",2)
@@ -100,13 +100,13 @@ def validate(scene: Path, *, local_jackal: bool = False,
     if not isinstance(width, int) or not isinstance(height, int) or width <= 0 or height <= 0:
         issues.append(f"Invalid camera render product resolution: {width}x{height}")
     connection(rp,"inputs:execIn",cam+"/OnTick.outputs:tick")
-    camera_path = "/jackal/base_link/DM9098Pro_enclosure/OAK_D_Pro_RGB"
+    camera_path = "/Rover/base_link/DM9098Pro_enclosure/OAK_D_Pro_RGB"
     if rp:
         targets = [str(path) for path in rp.GetRelationship("inputs:cameraPrim").GetTargets()]
         if targets != [camera_path]:
             issues.append(f"{rp.GetPath()} camera target: expected {camera_path}, got {targets}")
     camera = stage.GetPrimAtPath(camera_path)
-    mount = stage.GetPrimAtPath("/jackal/base_link/DM9098Pro_enclosure")
+    mount = stage.GetPrimAtPath("/Rover/base_link/DM9098Pro_enclosure")
     if not camera or not camera.IsA(UsdGeom.Camera) or not mount:
         issues.append(f"Missing camera or mount: {camera_path}")
     else:
@@ -152,7 +152,7 @@ def validate(scene: Path, *, local_jackal: bool = False,
             value(camera, "omni:lensdistortion:opencvPinhole:imageSize", Gf.Vec2i(width, height))
         for coefficient in ("s1", "s2", "s3", "s4"):
             value(camera, f"omni:lensdistortion:opencvPinhole:{coefficient}", 0.0)
-    clock_g = "/jackal/ROS2_Graph/ClockGraph"
+    clock_g = "/Rover/ROS2_Graph/ClockGraph"
     clock_prim = stage.GetPrimAtPath(clock_g)
     if not clock_prim.IsValid() or not clock_prim.IsActive():
         issues.append(f"Clock graph {clock_g} is missing or inactive")
@@ -162,7 +162,7 @@ def validate(scene: Path, *, local_jackal: bool = False,
         connection(pub_clock, "inputs:execIn", clock_g + "/on_playback_tick.outputs:tick")
         connection(pub_clock, "inputs:timeStamp", clock_g + "/isaac_read_simulation_time.outputs:simulationTime")
 
-    tf_g = "/jackal/ROS2_Graph/TFGraph"
+    tf_g = "/Rover/ROS2_Graph/TFGraph"
     tf_prim = stage.GetPrimAtPath(tf_g)
     if not tf_prim.IsValid() or not tf_prim.IsActive():
         issues.append(f"TF/Odometry graph {tf_g} is missing or inactive")
@@ -184,7 +184,7 @@ def validate(scene: Path, *, local_jackal: bool = False,
 
 if __name__ == "__main__":
     parser=argparse.ArgumentParser()
-    parser.add_argument("scene",nargs="?",type=Path,default=Path("scenes/CAMERASYNCSSMOETIMES.usd"))
+    parser.add_argument("scene",nargs="?",type=Path,default=Path("scenes/Rover_Simulation.usd"))
     parser.add_argument("--local-jackal",action="store_true",
         help="Validate the local OmniLRS Jackal candidate's wheel-joint names and prims")
     parser.add_argument("--drive-only",action="store_true",

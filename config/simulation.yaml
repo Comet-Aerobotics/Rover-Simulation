@@ -1,25 +1,21 @@
 isaac_sim:
   required_version: "6.1.0"
   install_root_env: ISAAC_SIM_ROOT
-  scene: "scenes/CAMERASYNCSSMOETIMES.usd"
+  scene: "scenes/Rover_Simulation.usd"
   stage_up_axis: Z
   meters_per_unit: 1.0
 robot:
-  articulation_root: /jackal
-  action_graph: /jackal/ActionGraph
-  scene_asset: assets/robots/jackal/ros2_jackal_PhysX_vlp16.usd
-  local_jackal_scene: scenes/CAMERASYNCSSMOETIMES.usd
-  local_jackal_asset: assets/robots/jackal/ros2_jackal_PhysX_vlp16.usd
-  local_candidates:
-    - assets/robots/jackal/ros2_jackal_PhysX_vlp16.usd
-    - assets/robots/jackal/ros2_jackal_PhysX_vlp16_stereo.usd
-  local_jackal_status: canonical scene drove forward and reverse from the Stadia controller on December 2; stopping distance and handling remain uncalibrated
+  articulation_root: /Rover
+  action_graph: /Rover/ActionGraph
+  scene_asset: scenes/conveyor_rover_chassis.usd
+  historical_rig_source: scenes/CAMERASYNCSSMOETIMES.usd
   wheel_joints: [front_left_wheel, front_right_wheel, rear_left_wheel, rear_right_wheel]
-  wheel_radius_m: 0.098
-  wheel_separation_m: 0.3755
-  estimated_total_mass_kg: 55.0
+  wheel_radius_m: 0.155
+  wheel_separation_m: 0.58
+  effective_skid_steer_track_m: 1.5
+  provisional_total_mass_kg: 55.0
 sensors:
-  oak_camera_prim: /jackal/base_link/DM9098Pro_enclosure/OAK_D_Pro_RGB
+  oak_camera_prim: /Rover/base_link/DM9098Pro_enclosure/OAK_D_Pro_RGB
   oak_frame_id: oak_d_optical_frame
   rgb_topic: /oak/rgb/image_raw
   rgb_camera_info_topic: /oak/rgb/camera_info
@@ -29,7 +25,8 @@ sensors:
   render_height: 800
   tick_rate_hz: 30.0
 
-# Acceptance requirement, verified in a live TCP camera benchmark on December 3.
+# Acceptance requirement. The December 3 benchmark used the previous Jackal scene;
+# the new canonical Conveyor Rover has not met this benchmark yet.
 performance_targets:
   oak_rgb_depth_rate_hz: 30.0
   oak_render_width: 1280

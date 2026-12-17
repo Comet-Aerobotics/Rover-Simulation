@@ -7,6 +7,13 @@ implementation detail. “Published” means a ROS 2 topic/action or a file writ
 by a project script; it does not imply that every output is enabled in every
 launch mode.
 
+**New rover acceptance status (December 16, 2026):** the standalone canonical
+scene has no Jackal paths. A fresh full-GUI CPU PhysX launch played the scene;
+over 15 wall seconds WSL/Docker received RGB, depth, both CameraInfo topics,
+900-range scans, `/clock`, `/odom`, and TF including four wheel frames. The
+four-phase drive probe moved in all commanded directions, but a [time-series diagnostic](handling-diagnostic-2026-12-16.md) found a forward stall at a depression and erratic wheel speeds under constant joint targets. Physical turn-rate calibration remains open. Older mapping, Nav2, and physical-controller
+results below came from the prior Jackal scene unless stated otherwise.
+
 ## ROS 2 topic contract
 
 Isaac Sim and ROS 2 Humble communicate over the Isaac ROS 2 Bridge and Fast DDS.
@@ -18,8 +25,8 @@ enabled). Start in one mode at a time because teleop and Nav2 both own the
 
 | Topic | Type | Publisher and mode | Why it exists / main consumer | Current check or status |
 | --- | --- | --- | --- | --- |
-| `/clock` | `rosgraph_msgs/msg/Clock` | Isaac `/jackal/ROS2_Graph/ClockGraph`, all Play modes | Gives ROS timestamps the same time base as simulation; used by sensor synchronization, TF, RTAB-Map, and Nav2 | Seen in canonical WSL acceptance; should advance during Play and stop while paused. `/isaac_test_clock` is diagnostic-only. |
-| `/cmd_vel` | `geometry_msgs/msg/Twist` | Teleop `teleop_publisher` **or** Nav2 velocity smoother | Shared planar motion request consumed by the Isaac `/jackal/ActionGraph` differential controller | Both paths drove the rover in recorded runs. Confirm one publisher, an Isaac subscriber, and actual motion independently. |
+| `/clock` | `rosgraph_msgs/msg/Clock` | Isaac `/Rover/ROS2_Graph/ClockGraph`, all Play modes | Gives ROS timestamps the same time base as simulation; used by sensor synchronization, TF, RTAB-Map, and Nav2 | Seen in canonical WSL acceptance; should advance during Play and stop while paused. `/isaac_test_clock` is diagnostic-only. |
+| `/cmd_vel` | `geometry_msgs/msg/Twist` | Teleop `teleop_publisher` **or** Nav2 velocity smoother | Shared planar motion request consumed by the Isaac `/Rover/ActionGraph` differential controller | Both paths drove the rover in recorded runs. Confirm one publisher, an Isaac subscriber, and actual motion independently. |
 | `/joy` | `sensor_msgs/msg/Joy` | `joy_node` in single-controller teleop | Carries the selected controller axes/buttons into the teleop mapping node | Check that selected axes change; USB visibility alone is not proof of correct HID mapping. |
 | `/joy_left`, `/joy_right` | `sensor_msgs/msg/Joy` | Two `joy_node` instances in optional paired teleop | Separates linear input (left axis 1) and steering (right axis 0) | Software pairing and timeout were checked; physical left/right assignment still needs operator confirmation. |
 | `/oak/rgb/image_raw` | `sensor_msgs/msg/Image` | Isaac `/ActionGraph`, when OAK is enabled | Rendered RGB for inspection and RTAB-Map RGB-D SLAM | Clean Minimal Textured teleop launch: 1280×800 RGB8, 38.66 images/s over 30 wall seconds, 30 Hz simulation-time stamps. |
@@ -27,7 +34,7 @@ enabled). Start in one mode at a time because teleop and Nav2 both own the
 | `/oak/depth` | `sensor_msgs/msg/Image` | Isaac `/ActionGraph`, when OAK is enabled | Renderer-derived range image for RGB-D mapping and optional point-cloud conversion | Clean teleop launch: 1280×800 32FC1, 38.63 images/s; depth is idealized renderer range, not stereo simulation. |
 | `/oak/depth/camera_info` | `sensor_msgs/msg/CameraInfo` | Isaac `/ActionGraph`, when OAK is enabled | Intrinsics corresponding to the depth image | All 1,159 depth images in that probe matched a CameraInfo stamp. |
 | `/oak/points` | `sensor_msgs/msg/PointCloud2` | `depth_image_proc` via `pointcloud.launch.py`, optional | Converts depth plus depth CameraInfo into 3D camera-frame points | Historical 640×400 clouds were received with `oak_d_optical_frame`. One current point-cloud consumer ran during a 30-second 1280×800 camera throughput pass; its own cloud payload was not sampled in that run. |
-| `/scan` | `sensor_msgs/msg/LaserScan` | Isaac `/jackal/ROS2_Graph/LiDARGraph` | VLP-16 range observations for Nav2 obstacle layers | 360° scan, 900 ranges, 0.1 s scan time observed; December 4 headless mapping/Nav2 delivery was about 5 wall Hz against 10 Hz configured scan time. Viewport ray drawing is separate. |
+| `/scan` | `sensor_msgs/msg/LaserScan` | Isaac `/Rover/ROS2_Graph/LiDARGraph` | VLP-16 range observations for Nav2 obstacle layers | 360° scan, 900 ranges, 0.1 s scan time observed; December 4 headless mapping/Nav2 delivery was about 5 wall Hz against 10 Hz configured scan time. Viewport ray drawing is separate. |
 | `/joint_states` | `sensor_msgs/msg/JointState` | `JointStateGraph` created by `open_scene_on_start.py` in mapping mode | Wheel encoder positions and angular velocities consumed by wheel odometry | Canonical headless/WSL acceptance confirmed the topic; verify the four configured wheel names and changing velocities while driving. |
 | `/odom` | `nav_msgs/msg/Odometry` | Isaac pose graph in teleop; `wheel_odometry` node in mapping | Local rover motion estimate used by RTAB-Map/Nav2; parent/child frames are `odom` and `base_link` | Both mode-specific paths were observed. There must be only one owner of `/odom` and `odom → base_link` per run. |
 | `/sim/ground_truth/odom` | `nav_msgs/msg/Odometry` | Isaac pose graph in mapping mode | Pose-derived reference for comparing wheel odometry and reconstructed motion | Mapping launcher remaps Isaac's pose estimate here and disables its `odom → base_link` TF. Evaluation/reference only. |
@@ -96,14 +103,14 @@ Use this table to distinguish wiring from useful behavior. A topic in
 | Independent RGB-D visual odometry | Launch a `rtabmap_odom/rgbd_odometry` producer, publish a named visual-odometry output, and document how it is fused/selected relative to wheel `/odom` | **Not met by current launch.** `mapping.launch.py` feeds wheel `/odom` to RTAB-Map SLAM; it does not start a separate visual-odometry node or `/rtabmap/odom` publisher. |
 | RGB evaluation | Both cloud PLYs contain calibrated RGB, validated frame alignment, and repeatable capture conditions | Not currently met: reconstructed cloud can contain RGB, but ground-truth PLY is XYZ-only and uncalibrated. |
 | Terrain evaluation | Reference/reconstruction aligned in a declared frame; report overlap thresholds and metrics | Tool is implemented; capture-specific transform and repeatable terrain evaluation remain operator inputs. |
-| Physical/model fidelity | Compare geometry, mass, wheel loads, soil, camera calibration, and controller acceptance with measurements | 55 kg model mass is set from user measurement; wheel/soil and camera calibration criteria remain open. |
+| Physical/model fidelity | Compare geometry, mass, wheel loads, soil, camera calibration, and controller acceptance with measurements | The new CAD uses a provisional 55 kg physics setting inherited from the old rover; its actual mass, wheel/soil response, and camera calibration remain open. |
 
 ## Implementation map
 
 | Responsibility | Current implementation |
 | --- | --- |
 | ROS teleop inputs and `/cmd_vel` | `launch/teleop.launch.py`, `teleop_publisher.py`, `mapping.py`, `config/{joy,controller}.yaml` |
-| Isaac sensor, drive, clock, and pose publishers | `scenes/CAMERASYNCSSMOETIMES.usd`, its composed assets, `/ActionGraph`, and `/jackal/ROS2_Graph/*` |
+| Isaac sensor, drive, clock, and pose publishers | `scenes/Rover_Simulation.usd`, its composed assets, `/ActionGraph`, and `/Rover/ROS2_Graph/*` |
 | Mapping-mode `/joint_states` and odometry ownership | `scripts/windows/start_mapping.ps1`, `isaac/diagnostics/open_scene_on_start.py`, `launch/mapping.launch.py`, `wheel_odometry.py` |
 | RGB-D sync, SLAM, and Nav2 | `mapping.launch.py`, `navigation.launch.py`, `config/nav2.yaml` |
 | Route command | `fixed_trajectory.py`, `config/waypoints.yaml` |

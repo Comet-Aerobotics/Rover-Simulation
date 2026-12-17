@@ -64,12 +64,12 @@ async def _configure_scene():
 
         # The scene owns the /cmd_vel controller. Its USD layer must deactivate
         # the imported Jackal asset's standalone drive graph before playback.
-        main_drive = stage.GetPrimAtPath("/jackal/ActionGraph")
-        legacy_drive = stage.GetPrimAtPath("/jackal/ROS2_Graph/DriveGraph")
+        main_drive = stage.GetPrimAtPath("/Rover/ActionGraph")
+        legacy_drive = stage.GetPrimAtPath("/Rover/ROS2_Graph/DriveGraph")
         if (main_drive.IsValid() and main_drive.IsActive() and
                 legacy_drive.IsValid() and legacy_drive.IsActive()):
             raise RuntimeError("Scene has two active drive graphs; deactivate "
-                               "/jackal/ROS2_Graph/DriveGraph in the USD scene layer")
+                               "/Rover/ROS2_Graph/DriveGraph in the USD scene layer")
 
         # Publisher teardown in isaacsim.ros2.core calls rcl_publisher_fini
         # with the publisher's ROS node handle. Scene-local ROS2Context graph
@@ -129,9 +129,9 @@ async def _configure_scene():
 
         if visual_odom:
             raw_tf = stage.GetPrimAtPath(
-                "/jackal/ROS2_Graph/TFGraph/ros2_publish_raw_transform_tree")
+                "/Rover/ROS2_Graph/TFGraph/ros2_publish_raw_transform_tree")
             odom_pub = stage.GetPrimAtPath(
-                "/jackal/ROS2_Graph/TFGraph/ros2_publish_odometry")
+                "/Rover/ROS2_Graph/TFGraph/ros2_publish_odometry")
             if not raw_tf.IsValid() or not odom_pub.IsValid():
                 raise RuntimeError("Visual odometry mode requires the saved TFGraph")
             raw_tf.SetActive(False)
@@ -147,7 +147,7 @@ async def _configure_scene():
         # Route those same targets through IsaacComputeTransformTree, which
         # supports both physics-backed and USD-only frames, then publish its
         # arrays through the ROS node's preferred external-data inputs.
-        tf_graph_path = "/jackal/ROS2_Graph/TFGraph"
+        tf_graph_path = "/Rover/ROS2_Graph/TFGraph"
         tf_tick_path = tf_graph_path + "/on_playback_tick"
         tf_publisher_path = tf_graph_path + "/ros2_publish_transform_tree"
         tf_compute_path = tf_graph_path + "/ComputeTransformTree"
@@ -157,30 +157,30 @@ async def _configure_scene():
             targets = tf_publisher.GetRelationship("inputs:targetPrims").GetTargets()
             parent_targets = tf_publisher.GetRelationship("inputs:parentPrim").GetTargets()
             if targets:
-                # The PhysX articulation-root expansion includes /jackal/base_link
+                # The PhysX articulation-root expansion includes /Rover/base_link
                 # as a child frame. Since this graph's parentPrim is also
-                # /jackal/base_link, it submits a base_link -> base_link edge.
+                # /Rover/base_link, it submits a base_link -> base_link edge.
                 # The separate raw TF node correctly owns odom -> base_link;
                 # Isaac's TF aggregation manager sees both contributors and
                 # drops one. Target the rigid links individually (except their
                 # shared parent) so their poses are computed relative to
                 # base_link, while the raw node remains the only base_link child.
-                articulation_root = stage.GetPrimAtPath("/jackal")
-                articulation_parent = Sdf.Path("/jackal/base_link")
-                if (Sdf.Path("/jackal") in targets and articulation_root.IsValid() and
+                articulation_root = stage.GetPrimAtPath("/Rover")
+                articulation_parent = Sdf.Path("/Rover/base_link")
+                if (Sdf.Path("/Rover") in targets and articulation_root.IsValid() and
                         articulation_root.HasAPI(UsdPhysics.ArticulationRootAPI) and
                         articulation_parent in parent_targets):
                     rigid_link_targets = [
                         prim.GetPath()
                         for prim in stage.Traverse()
-                        if prim.GetPath().HasPrefix(Sdf.Path("/jackal"))
+                        if prim.GetPath().HasPrefix(Sdf.Path("/Rover"))
                         and prim.GetPath() != articulation_parent
                         and prim.HasAPI(UsdPhysics.RigidBodyAPI)
                     ]
                     if rigid_link_targets:
                         expanded_targets = []
                         for target in targets:
-                            if target == Sdf.Path("/jackal"):
+                            if target == Sdf.Path("/Rover"):
                                 expanded_targets.extend(rigid_link_targets)
                             else:
                                 expanded_targets.append(target)
@@ -247,7 +247,7 @@ async def _configure_scene():
         # odometry node. The graph may already exist in the saved USD, so
         # explicitly disable it in teleop and repair its empty-array fallback
         # when mapping enables it.
-        joint_graph_path = "/jackal/ROS2_Graph/JointStateGraph"
+        joint_graph_path = "/Rover/ROS2_Graph/JointStateGraph"
         joint_graph = stage.GetPrimAtPath(joint_graph_path)
         if not visual_odom:
             if joint_graph.IsValid() and joint_graph.IsActive():
@@ -276,7 +276,7 @@ async def _configure_scene():
                             ("ReadJointState.outputs:sensorTime", "PublishJointState.inputs:sensorTime"),
                         ],
                         og.Controller.Keys.SET_VALUES: [
-                            ("ReadJointState.inputs:prim", Sdf.Path("/jackal")),
+                            ("ReadJointState.inputs:prim", Sdf.Path("/Rover")),
                             ("PublishJointState.inputs:topicName", "/joint_states"),
                         ],
                     },
@@ -297,12 +297,12 @@ async def _configure_scene():
                     # a registered Controller.graph handle; author the USD
                     # relationship directly so first-launch mapping works.
                     joint_publisher.GetRelationship("inputs:targetPrim").SetTargets(
-                        [Sdf.Path("/jackal")])
+                        [Sdf.Path("/Rover")])
                     context_input = joint_publisher.GetAttribute("inputs:context")
                     if context_input and context_input.GetConnections():
                         context_input.SetConnections([])
                         context_input.Set(0)
-                    print("AIAA_JOINT_STATE enabled=True topic=/joint_states fallback=/jackal",
+                    print("AIAA_JOINT_STATE enabled=True topic=/joint_states fallback=/Rover",
                           flush=True)
 
         if not oak_enabled:
@@ -311,7 +311,7 @@ async def _configure_scene():
                 if camera_graph.IsValid() and camera_graph.IsActive():
                     camera_graph.SetActive(False)
                     print(f"AIAA_OAK_CAMERA enabled=False graph={graph_path}", flush=True)
-        camera = stage.GetPrimAtPath("/jackal/base_link/DM9098Pro_enclosure/OAK_D_Pro_RGB")
+        camera = stage.GetPrimAtPath("/Rover/base_link/DM9098Pro_enclosure/OAK_D_Pro_RGB")
         if oak_enabled and camera.IsValid() and oak_tick_rate > 0:
             camera.ApplyAPI("OmniSensorAPI")
             camera.CreateAttribute("omni:sensor:tickRate", Sdf.ValueTypeNames.Float).Set(

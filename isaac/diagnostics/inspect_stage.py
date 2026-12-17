@@ -3,12 +3,12 @@ import argparse
 from pxr import Usd, UsdGeom, UsdPhysics
 
 p=argparse.ArgumentParser()
-p.add_argument("scene", nargs="?", default="scenes/CAMERASYNCSSMOETIMES.usd")
+p.add_argument("scene", nargs="?", default="scenes/Rover_Simulation.usd")
 a=p.parse_args()
 stage=Usd.Stage.Open(a.scene)
 if not stage: raise SystemExit(f"Unable to open {a.scene}")
 print("upAxis:", UsdGeom.GetStageUpAxis(stage), "metersPerUnit:", UsdGeom.GetStageMetersPerUnit(stage))
-for root in ("/jackal/ActionGraph","/ActionGraph"):
+for root in ("/Rover/ActionGraph","/ActionGraph"):
     prim=stage.GetPrimAtPath(root)
     if prim and prim.IsValid():
         print("Graph",root)

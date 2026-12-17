@@ -1,4 +1,4 @@
-"""Create a separate scene copy with the configured total Jackal mass."""
+"""Create a separate canonical-scene copy with a chosen total rover mass."""
 from __future__ import annotations
 
 import argparse
@@ -8,25 +8,25 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_SOURCE = ROOT / "scenes/CAMERASYNCSSMOETIMES.usd"
-DEFAULT_OUTPUT = ROOT / "scenes/in work/CAMERASYNCSSMOETIMES_55KG_CANDIDATE.usd"
-BASE_LINK = "/jackal/base_link"
+DEFAULT_SOURCE = ROOT / "scenes/Rover_Simulation.usd"
+DEFAULT_OUTPUT = ROOT / "scenes/Rover_Simulation_60KG_CANDIDATE.usd"
+BASE_LINK = "/Rover/base_link"
 WHEEL_LINKS = (
-    "/jackal/front_left_wheel_link",
-    "/jackal/front_right_wheel_link",
-    "/jackal/rear_left_wheel_link",
-    "/jackal/rear_right_wheel_link",
+    "/Rover/front_left_wheel_link",
+    "/Rover/front_right_wheel_link",
+    "/Rover/rear_left_wheel_link",
+    "/Rover/rear_right_wheel_link",
 )
 
 
 def configured_total_mass() -> float:
     with (ROOT / "config/simulation.yaml").open("r", encoding="utf-8") as stream:
-        return float(yaml.safe_load(stream)["robot"]["estimated_total_mass_kg"])
+        return float(yaml.safe_load(stream)["robot"]["provisional_total_mass_kg"])
 
 
 def create_candidate(source: Path, output: Path, total_mass_kg: float) -> Path:
     try:
-        from pxr import Sdf, Usd, UsdPhysics
+        from pxr import Usd, UsdPhysics
     except ImportError as exc:
         raise RuntimeError("Run with Isaac Sim Python or install the usd-audit extra") from exc
 
@@ -34,6 +34,8 @@ def create_candidate(source: Path, output: Path, total_mass_kg: float) -> Path:
     output = output.resolve()
     if output.exists():
         raise FileExistsError(f"Refusing to overwrite existing output: {output}")
+    if source.parent != output.parent:
+        raise ValueError("Write the candidate beside its source so relative assets keep resolving")
     if total_mass_kg <= 0:
         raise ValueError("Total rover mass must be positive")
 
@@ -45,7 +47,7 @@ def create_candidate(source: Path, output: Path, total_mass_kg: float) -> Path:
     for path in body_paths:
         prim = source_stage.GetPrimAtPath(path)
         if not prim or not prim.IsValid() or not prim.HasAPI(UsdPhysics.RigidBodyAPI):
-            raise RuntimeError(f"Expected Jackal rigid body is missing: {path}")
+            raise RuntimeError(f"Expected rover rigid body is missing: {path}")
         if not prim.HasAPI(UsdPhysics.MassAPI):
             raise RuntimeError(f"Expected Jackal rigid body has no MassAPI: {path}")
         if path != BASE_LINK:
@@ -58,44 +60,8 @@ def create_candidate(source: Path, output: Path, total_mass_kg: float) -> Path:
     if base_mass_kg <= 0:
         raise ValueError("Wheel masses already meet or exceed the requested rover mass")
 
-    output.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(source, output)
     stage = Usd.Stage.Open(str(output))
-    root_layer = stage.GetRootLayer()
-
-    def relocate_asset_path(path: str) -> str:
-        if path.startswith("../assets/"):
-            return "../../assets/" + path[len("../assets/"):]
-        return path
-
-    def relocate_spec(path: Sdf.Path) -> None:
-        spec = root_layer.GetObjectAtPath(path)
-        if isinstance(spec, Sdf.PrimSpec):
-            refs = spec.referenceList.explicitItems
-            if refs:
-                spec.referenceList.explicitItems = [
-                    Sdf.Reference(
-                        assetPath=relocate_asset_path(ref.assetPath),
-                        primPath=ref.primPath,
-                        layerOffset=ref.layerOffset,
-                        customData=ref.customData,
-                    )
-                    for ref in refs
-                ]
-            payloads = spec.payloadList.explicitItems
-            if payloads:
-                spec.payloadList.explicitItems = [
-                    Sdf.Payload(
-                        assetPath=relocate_asset_path(payload.assetPath),
-                        primPath=payload.primPath,
-                        layerOffset=payload.layerOffset,
-                    )
-                    for payload in payloads
-                ]
-        elif isinstance(spec, Sdf.AttributeSpec) and isinstance(spec.default, Sdf.AssetPath):
-            spec.default = Sdf.AssetPath(relocate_asset_path(spec.default.path))
-
-    root_layer.Traverse(Sdf.Path.absoluteRootPath, relocate_spec)
     base = stage.GetPrimAtPath(BASE_LINK)
     UsdPhysics.MassAPI(base).GetMassAttr().Set(base_mass_kg)
     stage.GetRootLayer().Save()

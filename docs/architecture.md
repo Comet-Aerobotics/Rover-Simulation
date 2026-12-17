@@ -1,6 +1,6 @@
 # Simulation architecture and ownership
 
-The saved USD stage is the center of the simulation. It composes the LunaLab environment, terrain, local Jackal asset, physics scene, cameras, lidar, render products, lights, and OmniGraph Action Graphs. The Windows launcher selects a stage, the Minimal Textured or full RTX renderer, and the Windows Fast DDS profile; it does not regenerate the robot or its graphs. WSL/Docker runs joystick acquisition and Joy-to-Twist conversion with the matching dynamic TCP data/UDP discovery profile. Sand mode adds a runtime that changes terrain tile geometry while Isaac Sim plays.
+The saved `scenes/Rover_Simulation.usd` stage is the simulation source of record. It embeds the LunaLab environment and transferred sensor/control rig, has no `/jackal` prim, and places the Conveyor Rover Chassis render meshes and four articulated wheel links under `/Rover`. The preserved old scene and imported CAD USD are source assets, not runtime composition dependencies. The Windows launcher selects a stage, renderer, and Fast DDS profile; WSL/Docker runs joystick acquisition and Joy-to-Twist conversion. Sand mode adds a separate terrain runtime and needs new-rover acceptance.
 
 ```text
 Windows USB controller                     Isaac Sim on Windows
@@ -9,7 +9,7 @@ Windows USB controller                     Isaac Sim on Windows
 usbipd → WSL /dev/input/jsN → Docker ROS 2 Humble
                          /joy → teleop_publisher  │
                                                   │
-USD stage: LunaLab + terrain + Jackal + sensors + physics + graphs
+USD stage: LunaLab + terrain + Conveyor Rover + sensors + physics + graphs
        ├─ wheel contact / optional sand tile deformation
        ├─ RGB-D, scan, clock, pose and sensor TF → ROS 2
        └─ mapping launch hook: articulation → /joint_states
@@ -25,13 +25,13 @@ RGB-D visual-odometry node; see [the mapping requirement status](interfaces.md#a
 
 | Concern | Owner | Important location | Change procedure |
 | --- | --- | --- | --- |
-| Scene hierarchy and prim transforms | USD | `scenes/CAMERASYNCSSMOETIMES.usd` | Make a candidate scene; inspect composed references before promotion |
-| Rover articulation, colliders, and graphs | USD plus referenced Jackal asset | `/jackal`, `assets/robots/jackal/` | Validate wheel joints and graph connections in the composed stage |
+| Scene hierarchy and prim transforms | USD | `scenes/Rover_Simulation.usd` | Make a candidate scene; audit paths and external references before promotion |
+| Rover articulation, colliders, and graphs | Canonical USD | `/Rover` in `scenes/Rover_Simulation.usd`; original sources in `scenes/conveyor_rover_chassis.usd` and `scenes/CAMERASYNCSSMOETIMES.usd` | Validate wheel joints, contact, and graph payloads in the saved stage |
 | Elevation source and offline processing | Source arrays and Python | `assets/terrain/source/`, `terrain/generate.py` | Generate an archive; compare it to the saved mesh before editing a stage |
 | Static terrain and placed rocks | USD | `/Lunalab/Terrain/terrain_mesh`, `/package/rock*` | Run `terrain/validate.py` after scene changes |
 | Live sand response | Python plus generated USD | `terrain/deformation.py`, `isaac/terrain/sand_runtime.py` | Build and validate a separate sand scene |
 | Joystick mapping | ROS package and YAML | `ros2/cometbot_ws/src/cometbot_control/`, `config/joy.yaml`, `config/controller.yaml` | Run mapping tests and check live Joy/Twist values |
-| Camera, lidar, TF, and clock publication | USD Action Graphs | `/ActionGraph`, `/jackal/ROS2_Graph/*` | Inspect graph and verify actual messages during Play |
+| Camera, lidar, TF, and clock publication | USD Action Graphs | `/ActionGraph`, `/Rover/ROS2_Graph/*` | Inspect graph and verify actual messages during Play |
 | Camera render mode and ROS transport | Windows launcher plus WSL Compose | `scripts/windows/start_isaac_sim.ps1`, `docker/fastdds_tcp_dynamic_{windows,wsl}.xml`, `docker/compose.yaml` | Test a fresh launch; the USD alone does not choose renderer or DDS transport |
 | WSL/Docker and Isaac startup | PowerShell, Compose, Python hook | `scripts/windows/`, `docker/`, `isaac/diagnostics/open_scene_on_start.py` | Use Diagnostics before Start; inspect process environment if Kit is already open |
 
@@ -47,7 +47,7 @@ and the evaluation scripts produce PLY/JSON/PNG artifacts.
 
 | Boundary | Practical consequence |
 | --- | --- |
-| Historical candidate versus current scene | Earlier candidate tests alone did not prove canonical handling. The canonical scene has since passed a physical Stadia forward/reverse check; record the scene and revision in new reports. |
+| Historical candidate versus current scene | Earlier Jackal tests do not prove Conveyor Rover handling. The December 16 saved canonical GUI/WSL run verified ROS routes and 65.2 Kit updates/s over 15 wall seconds; a [handling probe](handling-diagnostic-2026-12-16.md) found a forward stall at a depression despite motion in all commanded directions. |
 | Visible mesh versus collision | A surface can render without supporting a wheel. Visibility and collision are separate USD properties. |
 | ROS topic versus end-to-end behavior | A publisher proves that a node exists; verify subscribers, a nonzero command, and rover motion separately. |
 | Saved USD versus open Kit stage | Isaac may migrate nodes or hold unsaved edits in memory. Inspect or save intentionally before rebuilding or reopening. |

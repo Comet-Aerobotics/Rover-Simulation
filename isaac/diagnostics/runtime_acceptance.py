@@ -1,4 +1,4 @@
-"""Run an Isaac Sim runtime smoke test against the local Jackal candidate.
+"""Run an Isaac Sim runtime smoke test against the canonical Conveyor Rover scene.
 
 The script is intended for Isaac Sim's ``--exec`` startup hook. It opens the
 candidate scene, checks the rover articulation and wheel/terrain contacts,
@@ -37,10 +37,10 @@ async def _run() -> None:
         for _ in range(120):
             await app.next_update_async()
             stage = omni.usd.get_context().get_stage()
-            if stage and stage.GetPrimAtPath("/jackal").IsValid():
+            if stage and stage.GetPrimAtPath("/Rover").IsValid():
                 break
         else:
-            raise RuntimeError("Timed out waiting for /jackal to compose")
+            raise RuntimeError("Timed out waiting for /Rover to compose")
 
         stage = omni.usd.get_context().get_stage()
         checks = report["checks"]
@@ -64,7 +64,7 @@ async def _run() -> None:
         from isaacsim.core.experimental.prims import Articulation
         from isaacsim.sensors.experimental.physics import Contact, ContactSensor
 
-        articulation = Articulation("/jackal")
+        articulation = Articulation("/Rover")
         expected_wheels = [
             "front_left_wheel", "front_right_wheel",
             "rear_left_wheel", "rear_right_wheel",
@@ -139,8 +139,8 @@ async def _run() -> None:
         ready_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
         print(f"AIAA_RUNTIME_READY: {ready_path}", flush=True)
 
-        subscriber = stage.GetPrimAtPath("/jackal/ActionGraph/ros2_subscribe_twist")
-        differential = stage.GetPrimAtPath("/jackal/ActionGraph/differential_controller")
+        subscriber = stage.GetPrimAtPath("/Rover/ActionGraph/ros2_subscribe_twist")
+        differential = stage.GetPrimAtPath("/Rover/ActionGraph/differential_controller")
         local_ros_result: dict[str, object] = {"tested": False}
         try:
             manager = app.get_extension_manager()

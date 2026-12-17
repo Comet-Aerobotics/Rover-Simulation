@@ -61,7 +61,7 @@ From the repository root, with the optional Python dependencies installed:
 ```powershell
 py -m pip install -e ".[terrain,usd-audit]"
 py terrain/generate.py --output work/terrain_rebuild.npz
-py terrain/validate.py scenes/CAMERASYNCSSMOETIMES.usd
+py terrain/validate.py scenes/Rover_Simulation.usd
 ```
 
 Use Isaac Sim's `python.bat` if standalone USD Python bindings are unavailable. To build or refresh the ignored sand candidate, close any open copy of that stage first:
@@ -77,7 +77,7 @@ The builder copies the canonical scene and keeps the output beside it so relativ
 
 ## Sand model parameters
 
-The current model is empirical. It uses wheel position, heading, angular speed, travel speed, nearest ground hit, an estimated normal load, and elapsed simulation time. It rejects wheels over rocks or above the sand contact tolerance. It depresses a wheel-shaped footprint and adds a bounded side berm. It does not simulate individual grains, suspension load transfer, or independently measured soil shear/rolling resistance. The normal-load estimate is rover weight divided by four wheels.
+The current model is empirical and has not yet been accepted with the Conveyor Rover. It uses wheel position, heading, angular speed, travel speed, nearest ground hit, an estimated normal load, and elapsed simulation time. It rejects wheels over rocks or above the sand contact tolerance. It depresses a wheel-shaped footprint and adds a bounded side berm. It does not simulate individual grains, suspension load transfer, or independently measured soil shear/rolling resistance. The normal-load estimate is rover weight divided by four wheels.
 
 With the default CPU physics mode, the runtime updates the visible mesh under each wheel but waits to rebuild that tile's collision mesh until all wheels have moved clear of it. This preserves turning during CPU simulation; removing and recreating a contacted collider every 0.2 seconds had reduced a three-second spin test from roughly 47° to 11°. A wheel therefore feels a new rut when it later re-enters that tile, rather than immediately while making it. The optional `-GpuPhysics` mode still rebuilds contacted tiles at the normal interval. Stop restores both visible and collision geometry by default.
 
@@ -86,8 +86,8 @@ With the default CPU physics mode, the runtime updates the visible mesh under ea
 | `tile_cells` | 64 | Cells per tile edge; smaller tiles reduce per-rebuild geometry but increase tile count |
 | `update_interval_s` | 0.20 s | Time between wheel-state sampling and tile updates |
 | `persist_deformation_on_reset` | `false` | Stop restores touched tiles to the scene's starting surface; `true` keeps ruts across Stop and allows intentional save/reload |
-| `wheel_radius_m` | 0.098 m | Contact-height gate and wheel surface speed from spin; keep in parity with robot |
-| `wheel_width_m` | 0.080 m | Lateral rut footprint |
+| `wheel_radius_m` | 0.155 m | Contact-height gate and wheel surface speed from spin; keep in parity with robot |
+| `wheel_width_m` | 0.120 m | Approximate lateral rut footprint from the Conveyor Rover CAD |
 | `contact_length_m` | 0.120 m | Longitudinal rut footprint |
 | `reference_load_n` | 135 N | Load used to scale reference sinkage; close to nominal 55 kg/4 weight |
 | `reference_sinkage_m` | 0.006 m | Conservative target depression at reference load before slip and time response |

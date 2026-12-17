@@ -79,7 +79,7 @@ if ($existing) {
 
 if (-not $Scene) {
     $Scene = if ($SandDeformation -or $env:ROVER_SAND_DEFORMATION -eq '1') {
-        Join-Path $repo 'scenes\CAMERASYNCSSMOETIMES_SAND_CANDIDATE.usd'
+        Join-Path $repo 'scenes\Rover_Simulation_SAND_CANDIDATE.usd'
     } else {
         & (Join-Path $PSScriptRoot 'select_rover_scene.ps1') -Repo $repo
     }
@@ -91,7 +91,7 @@ if (-not (Test-Path -LiteralPath $Scene -PathType Leaf)) {
     throw "Scene not found: $Scene"
 }
 if ($SandDeformation -or $env:ROVER_SAND_DEFORMATION -eq '1') {
-    $canonicalScene = Join-Path $repo 'scenes\CAMERASYNCSSMOETIMES.usd'
+    $canonicalScene = Join-Path $repo 'scenes\Rover_Simulation.usd'
     if ((Test-Path -LiteralPath $canonicalScene -PathType Leaf) -and
             (Get-Item -LiteralPath $Scene).LastWriteTimeUtc -lt
             (Get-Item -LiteralPath $canonicalScene).LastWriteTimeUtc) {
@@ -207,6 +207,10 @@ if ($VisualOdom) {
     Write-Host 'RTAB-Map will own odom -> base_link; Isaac odometry moves to /sim/ground_truth/odom.' -ForegroundColor Cyan
 }
 $kitArgs = @($appKit)
+$windowIcon = Join-Path $repoAlias 'assets\branding\isaac_window.png'
+if (Test-Path -LiteralPath $windowIcon -PathType Leaf) {
+    $kitArgs += "--/app/window/iconPath=`"$windowIcon`""
+}
 if ($Headless) {
     $kitArgs += '--no-window'
     Write-Host 'Headless mode (--no-window) enabled; timeline will auto-play.' -ForegroundColor Cyan

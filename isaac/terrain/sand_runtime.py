@@ -92,7 +92,7 @@ class SandRuntime:
         self.points[:, :, 2] = self.field.height
         self.inverse = UsdGeom.Xformable(self.mesh.GetPrim()).ComputeLocalToWorldTransform(
             Usd.TimeCode.Default()).GetInverse()
-        base = stage.GetPrimAtPath("/jackal/base_link")
+        base = stage.GetPrimAtPath("/Rover/base_link")
         base_mass = base.GetAttribute("physics:mass").Get() if base else None
         wheel_mass = 0.477
         self.mass_kg = float(base_mass) + 4 * wheel_mass if base_mass else 55.0
@@ -161,9 +161,9 @@ class SandRuntime:
     def _initialize_wheels(self):
         from isaacsim.core.experimental.prims import Articulation, RigidPrim
 
-        self.articulation = Articulation("/jackal")
+        self.articulation = Articulation("/Rover")
         self.wheel_prims = {
-            name: RigidPrim(f"/jackal/{name}_wheel_link") for name in WHEELS
+            name: RigidPrim(f"/Rover/{name}_wheel_link") for name in WHEELS
         }
         self.dof_indices = self.articulation.get_dof_indices(
             [f"{name}_wheel" for name in WHEELS])
@@ -246,7 +246,7 @@ class SandRuntime:
             # airborne wheels without attaching contact reporters to every wheel.
             hits = []
             def collect(hit):
-                if not str(hit.collision).startswith("/jackal/"):
+                if not str(hit.collision).startswith("/Rover/"):
                     hits.append((float(hit.distance), str(hit.collision)))
                 return True
             world = _numpy(world_positions)[0]

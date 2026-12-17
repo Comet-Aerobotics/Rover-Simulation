@@ -1,13 +1,45 @@
 # Known issues and validation status
 
-Reviewed December 4, 2026 against the saved canonical scene and live
-Isaac Sim 6.1, ROS 2 Humble, and Windows–WSL probes. The
+Reviewed December 16, 2026 against the named Conveyor Rover scene and
+historical Jackal probes. `scenes/Rover_Simulation.usd` became canonical on
+December 16. A full-GUI CPU PhysX/MBP launch delivered camera, lidar, clock,
+odometry, and TF to WSL/Docker over 15 wall seconds; a 15-second Kit sample
+measured 65.2 updates/s. The four-phase drive probe moved in all commanded
+directions on the rigid DEM, but a time-series check found a crater stall and
+erratic actual wheel speeds. The older rate and mapping
+results below describe the Jackal unless labeled otherwise. The
 [interface contract](interfaces.md) is the current topic and acceptance
 record; [benchmarking](benchmarking.md) contains the full-stack measurements.
 The [December 1 acceptance record](acceptance-2026-12-01.md)
 is a dated snapshot of the older configuration.
 
 ## Current acceptance
+
+- **Conveyor Rover bogs at the DEM depression.** A December 16 GUI time-series
+  probe found that a four-wall-second forward command lasted about 11 simulation
+  seconds, but the root advanced only 0.58 m against roughly 1.7 m commanded.
+  Near world Y = -0.60 m, the rover advanced just 0.03 m over 4.5 simulation
+  seconds. The rear-left wheel lost contact, the front-right touched a slope
+  lightly, and two diagonal wheels carried nearly all the load. All four joint
+  targets stayed at +0.968 rad/s while loaded wheels sometimes rotated backward.
+  During reverse, the front-right wheel also frequently rotated against its
+  steady -0.968 rad/s target while contacting the depression slope. Turn targets
+  were steady while actual wheel speeds varied and yaw lagged.
+  The [handling diagnostic](handling-diagnostic-2026-12-16.md) has the measurements.
+  Unsaved tests of solver iterations, a motor-force cap, lower drive damping,
+  and compliant sphere contact did not clear the forward stall. A spring-joint
+  topology trial did not produce a valid articulation result and was discarded.
+  The imported CAD gives wheel dimensions but no wheel suspension, mass, or
+  motor specification. Physical mounting, tire properties, mapping/Nav2, and
+  turn-rate calibration remain open.
+- **Isaac startup still emits vendor warnings.** The missing LunaLab textures,
+  invalid window icon, and TGS velocity-iteration warning were addressed.
+  The full Isaac Sim 6.1 application still logs OpenUSD converter import-order,
+  deprecated Semantics/timeline, animation-graph Python registration, USD
+  stage-reference/material-binding, and diagnostics-muted warnings. Those were
+  also seen with the historical scene; no warning-free startup is claimed.
+
+## Historical Jackal acceptance
 
 - **Camera target: verified in teleop, with one point-cloud consumer, and in a headless mapping/Nav2 route.**
   The saved scene has a 1280×800 render product, a 30 Hz camera tick, and

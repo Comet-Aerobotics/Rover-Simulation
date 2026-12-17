@@ -126,7 +126,7 @@ def main():
         state = asyncio.run(mcp_call(args.mcp_url, "get_simulation_state"))
     if state.get("timeline_state") != "playing":
         parser.error("Isaac timeline must be playing; use --play to start it")
-    if Path(scene["stage_path"]).name != "CAMERASYNCSSMOETIMES.usd":
+    if Path(scene["stage_path"]).name != "Rover_Simulation.usd":
         parser.error("Benchmark expects the canonical saved stage")
     with Path(scene["stage_path"]).open("rb") as stage_file:
         stage_hash = hashlib.file_digest(stage_file, "sha256").hexdigest()
