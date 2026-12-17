@@ -16,6 +16,7 @@ scenes/CAMERASYNCSSMOETIMES_WITH_CONVEYOR_ROVER.usd
 scenes/Rover_Simulation_CANDIDATE.usd
 scenes/Rover_Simulation_SAND_CANDIDATE.usd
 scenes/*_CANDIDATE.usd
+scenes/historical/*_CANDIDATE.usd
 assets/terrain/processed/*
 !assets/terrain/processed/.gitkeep
 terrain/processed/*

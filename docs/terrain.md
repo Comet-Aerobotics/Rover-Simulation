@@ -25,10 +25,10 @@ source DEM → transpose/crop/pad → 650 × 1000 height samples → USD terrain
 | `resolution_m` | 0.01 m/sample | 1 cm spacing; `round(length/resolution)` rows and `round(width/resolution)` columns |
 | Resulting grid | 650 rows × 1000 columns | 650,000 vertices and 1,296,702 triangles; X/Y span between first and last samples is 9.99 × 6.49 m |
 | `input_policy` | `transpose_then_crop_zero_pad` | Transpose to 652 × 998, crop two rows, pad two columns with zero height |
-| `craters.enabled` | `false` | Optional seeded craters are an offline experiment, not part of the saved canonical DEM parity |
+| `craters.enabled` | `false` | Controls fresh generator output; it does not guarantee the already saved stage matches the unmodified source DEM |
 | `craters.seed`, `count` | 42, 20 | Repeatability and count when craters are enabled |
 
-`terrain/generate.py` produces a compressed NPZ archive with vertices, faces, face-varying UVs, DEM, mask, and metadata. It does **not** edit a USD stage. Each grid cell becomes two triangles with the saved winding. The prior untransposed loader cropped the long source axis and introduced a flat 3.48 m zero-filled strip; the corrected canonical stage matches the transposed source. Zero padding at the remaining two columns is still an edge condition, so do not infer physical elevation outside the measured source area.
+`terrain/generate.py` produces a compressed NPZ archive with vertices, faces, face-varying UVs, DEM, mask, and metadata. It does **not** edit a USD stage. Each grid cell becomes two triangles with the saved winding. The prior untransposed loader cropped the long source axis and introduced a flat 3.48 m zero-filled strip. A December 16, 2026 read-only comparison found that both the canonical and historical stages differ from the transposed, cropped, padded source DEM in 29,937 of 650,000 elevation samples; the largest absolute difference was about 0.060 m. The cause of those saved changes is not established by that comparison. Zero padding at the remaining two columns is still an edge condition, so do not infer physical elevation outside the measured source area.
 
 For a flat or smooth mobility experiment, create a separate candidate scene. The maintained generator here processes the DEM, optional seeded craters, or an offline wheel trace.
 
@@ -63,6 +63,8 @@ py -m pip install -e ".[terrain,usd-audit]"
 py terrain/generate.py --output work/terrain_rebuild.npz
 py terrain/validate.py scenes/Rover_Simulation.usd
 ```
+
+The December 16, 2026 canonical and historical audits passed topology and collider checks but failed the strict source-DEM elevation comparison. Treat the command's nonzero exit as an open parity finding, not a missing-file error from the scene move.
 
 Use Isaac Sim's `python.bat` if standalone USD Python bindings are unavailable. To build or refresh the ignored sand candidate, close any open copy of that stage first:
 
@@ -118,7 +120,7 @@ This applies a prescribed path to the soil model; it does not simulate the rover
 
 | Test | Expected result | First place to inspect on failure |
 | --- | --- | --- |
-| Normal terrain audit | 650,000 points, 1,296,702 triangles, one static triangle-mesh ground collider, seven placed-rock colliders | `terrain/validate.py`, USD collision settings |
+| Normal terrain audit | 650,000 points, 1,296,702 triangles, one static triangle-mesh ground collider, seven placed-rock colliders; strict source-DEM parity remains open | `terrain/validate.py`, USD collision settings |
 | Sand scene audit | 176 visible/colliding tiles with matching shared edges and bounded heights | `terrain/validate_sand_scene.py`, builder version |
 | Static wheel contact | Wheels rest on visible ground without lasting jitter | Ground approximation, mass, wheel shapes, overlapping colliders |
 | Sand drive | Ruts follow contacted wheels and rover keeps moving | Runtime log, tile collision, wheel pose query, ROS command path |

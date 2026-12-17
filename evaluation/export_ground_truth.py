@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_SCENE = ROOT / "scenes/CAMERASYNCSSMOETIMES.usd"
+DEFAULT_SCENE = ROOT / "scenes/Rover_Simulation.usd"
 TERRAIN_PRIM = "/Lunalab/Terrain/terrain_mesh"
 
 

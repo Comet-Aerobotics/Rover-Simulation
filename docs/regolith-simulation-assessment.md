@@ -1,6 +1,6 @@
 # Regolith excavation and deposition assessment
 
-**Assessment date:** 2026-12-04; solver review updated 2026-12-07. **Status:** design recommendation; no particle or excavation runtime has been implemented or benchmarked. At this assessment date, the canonical scene was `scenes/CAMERASYNCSSMOETIMES.usd`; `scenes/Rover_Simulation.usd` became canonical on December 16. Competition rules cited here are requirements for the robot and its simulated tasks, not instructions to change this repository.
+**Assessment date:** 2026-12-04; solver review updated 2026-12-07. **Status:** design recommendation; no particle or excavation runtime has been implemented or benchmarked. At this assessment date, the Jackal scene (now `scenes/historical/jackal_base_simulation.usd`) was canonical; `scenes/Rover_Simulation.usd` became canonical on December 16. Competition rules cited here are requirements for the robot and its simulated tasks, not instructions to change this repository.
 
 For the implementation sequence, see the [integration plan](regolith-integration-plan.md). For guidebook and PDR values with section and PDF-page provenance, see the [2027 simulation requirements](lunabotics-2027-simulation-requirements.md).
 

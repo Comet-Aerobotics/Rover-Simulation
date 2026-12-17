@@ -6,6 +6,13 @@ verification or remaining limit. See [AGENTS.md](AGENTS.md).
 
 ## Unreleased
 
+### 2026-12-16 — Archive the Jackal baseline and separate scene sources
+
+- **Tackled:** Move the previous Jackal simulation to `scenes/historical/jackal_base_simulation.usd`, keep `scenes/Rover_Simulation.usd` as the only maintained scene, and update scene paths throughout the repository.
+- **Problem and services:** The Jackal baseline, Conveyor Rover CAD import, terrain material layer, and generated sand candidate all appeared beside the canonical scene. Moving the Jackal USD without repairing its relative paths would break OpenUSD composition of its LunaLab, sensor, robot, and material assets. Configuration, diagnostics, evaluation, tests, and documentation still used the old location. The camera graph test also targeted the Jackal while its validator checked `/Rover` and expected the outdated 0.58 m controller track.
+- **Fix:** Moved the Jackal USD under `scenes/historical/` and remapped its 16 external references; moved the CAD source to `assets/robots/conveyor_rover/` and material layer to `assets/materials/`. Updated configuration, scene builders and diagnostics, ground-truth export, documentation, and the camera regression test. Corrected the graph validator to expect the saved 1.5 m effective steering track. Added an ignore rule for historical generated candidates.
+- **Verification and limits:** Offline OpenUSD opened both saved stages and found `/Rover` and `/jackal` respectively, with no missing local references. The camera graph suite passed 9 tests, the canonical graph audit passed, Python compilation and Git whitespace checks passed. The terrain audit passed topology and collider checks but found 29,937 saved elevations differing from the configured source DEM in both stages (maximum absolute difference about 0.060 m); strict parity remains open. The OpenUSD audit emitted deprecation warnings from older LunaLab assets. No live Isaac simulation was run. Automatic approval review rejected deletion of the ignored `scenes/CAMERASYNCSSMOETIMES_SAND_CANDIDATE.usd` with `blocked by policy`, so that one generated local scene remains on disk outside the commit.
+
 ### 2026-12-16 — Make the manual drive probe work in Windows PowerShell 5.1
 
 - **Tackled:** Provide a pasteable command for running the Conveyor Rover's ROS movement test from Windows PowerShell 5.1.

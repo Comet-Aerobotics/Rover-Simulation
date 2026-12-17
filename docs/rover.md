@@ -1,6 +1,6 @@
 # Rover model and motion
 
-The canonical [Rover Simulation scene](../scenes/Rover_Simulation.usd) embeds the team's [Conveyor Rover Chassis CAD asset](../scenes/conveyor_rover_chassis.usd) in the LunaLab environment. `/Rover` is the active articulation. The standalone saved USD contains no `/jackal` prim or paths targeting it; the preserved old scene is a historical source, not a runtime dependency.
+The canonical [Rover Simulation scene](../scenes/Rover_Simulation.usd) embeds the team's [Conveyor Rover Chassis CAD asset](../assets/robots/conveyor_rover/conveyor_rover_chassis.usd) in the LunaLab environment. `/Rover` is the active articulation. The standalone saved USD contains no `/jackal` prim or paths targeting it; the [preserved Jackal scene](../scenes/historical/jackal_base_simulation.usd) is a historical source, not a runtime dependency.
 
 ## Drive and physics
 

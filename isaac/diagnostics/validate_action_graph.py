@@ -60,7 +60,7 @@ def validate(scene: Path, *, local_jackal: bool = True,
     connection(angular, "inputs:tuple", g+"/ros2_subscribe_twist.outputs:angularVelocity")
     diff = node(g+"/differential_controller", "isaacsim.robot.wheeled_robots.DifferentialController")
     value(diff, "inputs:wheelRadius", 0.155)
-    value(diff, "inputs:wheelDistance", 0.58)
+    value(diff, "inputs:wheelDistance", 1.5)
     connection(diff, "inputs:linearVelocity", g+"/break_3_vector_01.outputs:x")
     connection(diff, "inputs:angularVelocity", g+"/break_3_vector.outputs:z")
     connection(diff, "inputs:execIn", g+"/ros2_subscribe_twist.outputs:execOut")

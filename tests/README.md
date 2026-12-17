@@ -13,7 +13,7 @@ runtime, or GUI playback.
 | Joystick mapping | `pytest ros2/cometbot_ws/src/cometbot_control/test/test_mapping.py` | Axis selection, shaping, deadzone, and missing-input behavior |
 | Terrain processing/model | `pytest tests/terrain/` | DEM grid and rut-field math |
 | Camera graph test | `pytest tests/integration/test_camera_graph.py` with USD bindings | Saved target, pose, and graph configuration; not pixels |
-| Normal terrain audit | `py terrain/validate.py scenes/CAMERASYNCSSMOETIMES.usd` | DEM parity, topology, ground and rock colliders |
+| Normal terrain audit | `py terrain/validate.py scenes/Rover_Simulation.usd` | Topology and collider checks pass; strict source-DEM elevation comparison currently fails |
 | Sand terrain audit | Isaac Python `terrain/validate_sand_scene.py` | Visible/colliding tile structure, seams, bounds |
 | Action Graph audit | `py isaac/diagnostics/validate_action_graph.py ...` with USD bindings | Saved intended drive/camera wiring |
 | Launcher diagnostics | `.\scripts\windows\start_rover_all.ps1 -Mode Diagnostics` | WSL, Docker, controller, and node visibility |

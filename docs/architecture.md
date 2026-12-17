@@ -26,7 +26,7 @@ RGB-D visual-odometry node; see [the mapping requirement status](interfaces.md#a
 | Concern | Owner | Important location | Change procedure |
 | --- | --- | --- | --- |
 | Scene hierarchy and prim transforms | USD | `scenes/Rover_Simulation.usd` | Make a candidate scene; audit paths and external references before promotion |
-| Rover articulation, colliders, and graphs | Canonical USD | `/Rover` in `scenes/Rover_Simulation.usd`; original sources in `scenes/conveyor_rover_chassis.usd` and `scenes/CAMERASYNCSSMOETIMES.usd` | Validate wheel joints, contact, and graph payloads in the saved stage |
+| Rover articulation, colliders, and graphs | Canonical USD | `/Rover` in `scenes/Rover_Simulation.usd`; original sources in `assets/robots/conveyor_rover/conveyor_rover_chassis.usd` and `scenes/historical/jackal_base_simulation.usd` | Validate wheel joints, contact, and graph payloads in the saved stage |
 | Elevation source and offline processing | Source arrays and Python | `assets/terrain/source/`, `terrain/generate.py` | Generate an archive; compare it to the saved mesh before editing a stage |
 | Static terrain and placed rocks | USD | `/Lunalab/Terrain/terrain_mesh`, `/package/rock*` | Run `terrain/validate.py` after scene changes |
 | Live sand response | Python plus generated USD | `terrain/deformation.py`, `isaac/terrain/sand_runtime.py` | Build and validate a separate sand scene |

@@ -10,7 +10,7 @@ The active project is limited to the LunaLab rover scene and its control/sensor 
 
 ## Kept active
 
-- `scenes/CAMERASYNCSSMOETIMES.usd`, the canonical scene with the local VLP-16 Jackal, corrected DEM orientation, and colliders on the placed rocks. It opened/rendered in Isaac Sim 6.1 and was visually reviewed by the user.
+- `scenes/historical/jackal_base_simulation.usd` (then `scenes/CAMERASYNCSSMOETIMES.usd`), the canonical scene at the time with the local VLP-16 Jackal, corrected DEM orientation, and colliders on the placed rocks. It opened/rendered in Isaac Sim 6.1 and was visually reviewed by the user.
 - Referenced LunaLab layers/textures, configuration USDs, the OAK enclosure, terrain source rasters, and two local Jackal candidates.
 - ROS 2 Humble teleop package, observed Joy/teleop parameters, reviewed Fast DDS profile, WSL/Docker startup/health scripts, and the terrain/Action Graph auditors.
 - `scripts/windows/start_rover.ps1` is the supported combined entry point; `start_rover_all.ps1` is a compatibility alias; `start_isaac_sim.ps1` launches Isaac Sim alone. AI/MCP behavior from the original `start_stack_fixed.ps1` remains excluded.

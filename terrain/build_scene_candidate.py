@@ -13,7 +13,7 @@ sys.path.insert(0, str(ROOT))
 
 from terrain.generate import build_mesh, crop_pad, read_config
 DEFAULT_SOURCE = ROOT / "scenes/Rover_Simulation.usd"
-DEFAULT_OUTPUT = ROOT / "scenes/CAMERASYNCSSMOETIMES_REBUILT_CANDIDATE.usd"
+DEFAULT_OUTPUT = ROOT / "scenes/Rover_Simulation_REBUILT_CANDIDATE.usd"
 
 
 def build_candidate(source: Path = DEFAULT_SOURCE, output: Path = DEFAULT_OUTPUT) -> Path:

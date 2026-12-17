@@ -11,8 +11,8 @@ except ImportError:
 
 
 ROOT = Path(__file__).resolve().parents[2]
-SCENE = ROOT / "scenes/CAMERASYNCSSMOETIMES.usd"
-CAMERA = "/jackal/base_link/DM9098Pro_enclosure/OAK_D_Pro_RGB"
+SCENE = ROOT / "scenes/Rover_Simulation.usd"
+CAMERA = "/Rover/base_link/DM9098Pro_enclosure/OAK_D_Pro_RGB"
 
 
 @unittest.skipIf(Usd is None, "usd-core is required")
@@ -57,13 +57,13 @@ class CameraGraphTests(unittest.TestCase):
 
     def test_detects_wrong_clock_topic(self):
         self.check_mutation(
-            lambda stage: stage.GetPrimAtPath("/jackal/ROS2_Graph/ClockGraph/ros2_publish_clock").GetAttribute("inputs:topicName").Set("/wrong_clock"),
+            lambda stage: stage.GetPrimAtPath("/Rover/ROS2_Graph/ClockGraph/ros2_publish_clock").GetAttribute("inputs:topicName").Set("/wrong_clock"),
             "inputs:topicName",
         )
 
     def test_detects_wrong_odom_topic(self):
         self.check_mutation(
-            lambda stage: stage.GetPrimAtPath("/jackal/ROS2_Graph/TFGraph/ros2_publish_odometry").GetAttribute("inputs:topicName").Set("/wrong_odom"),
+            lambda stage: stage.GetPrimAtPath("/Rover/ROS2_Graph/TFGraph/ros2_publish_odometry").GetAttribute("inputs:topicName").Set("/wrong_odom"),
             "inputs:topicName",
         )
 

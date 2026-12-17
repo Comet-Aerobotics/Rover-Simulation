@@ -1,4 +1,4 @@
-"""Create a portable local-Jackal candidate from the canonical USD scene.
+"""Create a portable local-Jackal candidate from the historical USD scene.
 
 Run with Isaac Sim Python or a compatible usd-core installation. The output
 must stay beside the source scene so the scene's existing relative asset paths
@@ -13,8 +13,8 @@ from pathlib import Path
 from pxr import Sdf, Usd
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_SOURCE = ROOT / "scenes/CAMERASYNCSSMOETIMES.usd"
-DEFAULT_OUTPUT = ROOT / "scenes/CAMERASYNCSSMOETIMES_LOCAL_JACKAL_REBUILT_CANDIDATE.usd"
+DEFAULT_SOURCE = ROOT / "scenes/historical/jackal_base_simulation.usd"
+DEFAULT_OUTPUT = ROOT / "scenes/historical/jackal_base_simulation_LOCAL_JACKAL_REBUILT_CANDIDATE.usd"
 JACKAL_ASSET = ROOT / "assets/robots/jackal/ros2_jackal_PhysX_vlp16.usd"
 WHEEL_JOINTS = (
     "front_left_wheel",

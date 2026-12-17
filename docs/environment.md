@@ -16,7 +16,7 @@ and lidar Action Graphs publish observations of that composed stage. See the
 | Placed rocks | Seven meshes under `/package/rock*` | Obstacles on the terrain; each has a convex-hull collider in the canonical scene |
 | Other rock assets | `/World/rock1`, `/World/rock3`, `/World/rock4` | Detailed meshes with collision, but earlier audits found them above or beyond the active terrain area |
 | Materials and maps | `assets/environments/lunalab/Textures/`, `assets/materials/` | Visual appearance; missing textures can affect camera images without changing contact |
-| Terrain material fallback | `scenes/rover_rgb_material.usda`, composed by the canonical root | Warm diffuse fallback on the ground mesh, independent of the missing sand texture maps |
+| Terrain material fallback | `assets/materials/rover_rgb_material.usda`, baked into the canonical root and referenced by the historical Jackal scene | Warm diffuse fallback on the ground mesh, independent of the missing sand texture maps |
 | Lighting | Six ceiling cylinder lights and one projector disk light | Affects viewport and RGB rendering cost and appearance |
 | Fixed inspection cameras | `/World/Cameras/{BackView,TopView,FrontView}` | Operator views, separate from the rover OAK ROS stream |
 

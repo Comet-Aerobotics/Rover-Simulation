@@ -5,7 +5,8 @@
 | Component | Current source | Status and limit |
 | --- | --- | --- |
 | Canonical stage | `scenes/Rover_Simulation.usd` | Z-up, 1 m/USD unit, LunaLab terrain and rocks, active `/Rover` articulation |
-| CAD visual | `scenes/conveyor_rover_chassis.usd`, embedded render meshes in `Rover_Simulation.usd` | SolidWorks assembly converted through STEP; original CAD detail retained in five merged render meshes |
+| CAD visual | `assets/robots/conveyor_rover/conveyor_rover_chassis.usd`, embedded render meshes in `Rover_Simulation.usd` | SolidWorks assembly converted through STEP; original CAD detail retained in five merged render meshes |
+| Historical Jackal baseline | `scenes/historical/jackal_base_simulation.usd` | Archived source for comparison; not the launch default |
 | Wheel physics | `/Rover/{front,rear}_{left,right}_wheel_link`, `/Rover/base_link/*_wheel` | Four full-detail CAD wheel visuals, sphere colliders, Y-axis revolute joints; 0.155 m radius and 0.58 m physical spacing; 1.5 m effective controller track |
 | Chassis physics | `/Rover/base_link`, `/Rover/base_link/CADBodyCollision` | Box contact approximation; provisional 53.092 kg base plus four 0.477 kg wheels; CAD excavator/conveyor visual-only |
 | Ground | `/Lunalab/Terrain/terrain_mesh`, `assets/terrain/source/` | 650,000 terrain points and an enabled mesh collider inherited from the preserved layer |
