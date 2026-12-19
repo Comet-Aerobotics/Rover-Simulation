@@ -25,7 +25,40 @@ mapping mode.
 
 On a normal start, the Isaac launcher selects `scenes/Rover_Simulation.usd` directly. It contains the articulated Conveyor Rover Chassis and has no `/jackal` prim. An explicit `-Scene` selects another file; the previous Jackal baseline is `scenes/historical/jackal_base_simulation.usd`. The `-SandDeformation` switch selects the generated `scenes/Rover_Simulation_SAND_CANDIDATE.usd`; rebuild and verify that derivative for the new rover before relying on rut behavior. See [terrain](../terrain.md) and the [scene README](../../scenes/README.md).
 
-The saved canonical scene and launcher default to a 1280×800 OAK render product at a 30 Hz simulation-time tick. The launch helper scales the OpenCV pinhole intrinsics when another resolution is requested. Windows and WSL use UDP discovery with dynamic TCP data transport by default; this is needed for reliable full-size image delivery across the host boundary. The renderer defaults to `MinimalTextured` for the 30 FPS target. `start_isaac_sim.ps1 -RenderMode RealTime` or `ROVER_RENDER_MODE=RealTime` restores full RTX Real-Time 2.0 appearance, with lower and variable throughput on this workstation. An already-running Kit process is left unchanged.
+The saved canonical scene and launcher default to a 1280×800 OAK render product at a 30 Hz simulation-time tick. The launch helper scales the OpenCV pinhole intrinsics when another resolution is requested. Windows and WSL use UDP discovery with dynamic TCP data transport by default; this is needed for reliable full-size image delivery across the host boundary. The renderer defaults to `MinimalTextured` whether OAK is enabled or disabled. `start_isaac_sim.ps1 -RenderMode RealTime` or `ROVER_RENDER_MODE=RealTime` explicitly selects lit RTX Real-Time 2.0 with AA mode 4 (DLAA). The launch hook keeps `/rtx/minimal/mode=2` in either renderer mode; setting it to 0 made the RealTime viewport black in the December 18 live GUI check. The launcher leaves an already-running Kit process unchanged.
+
+To switch the open Isaac GUI without restarting or saving the USD, open **Window → Script Editor** and run either snippet. The change applies to the current Kit session and its active viewport; it does not edit the scene lights.
+
+```python
+# Basic lighting: textured diffuse preview.
+import carb
+s = carb.settings.get_settings()
+s.set("/rtx/minimal/mode", 2)
+s.set("/rtx/post/aa/op", 3)
+s.set("/rtx/rendermode", "MinimalRendering")
+```
+
+```python
+# Regular lighting: RTX Real-Time 2.0 with DLAA.
+import carb
+s = carb.settings.get_settings()
+s.set("/rtx/minimal/mode", 2)
+s.set("/rtx/post/aa/op", 4)
+s.set("/rtx/rendermode", "RealTimePathTracing")
+```
+
+Allow a few seconds for the frame to settle after switching. On December 18, both directions produced visible rover captures in the existing Isaac Sim 6.1 GUI. The edited launch hook has not yet been checked in a fresh process. See [performance analysis](../performance-analysis.md) for dated throughput conditions; the image-quality check is separate from an FPS acceptance test.
+
+The green ray fan, when visible, is the lidar's debug drawing rather than a lighting effect. For a clear viewport, run this separately in the Script Editor; it changes only the current session. Set the two values to `True` to show the rays and hit points again. The lidar's `/scan` publisher is independent of this drawing.
+
+```python
+import omni.usd
+stage = omni.usd.get_context().get_stage()
+stage.SetEditTarget(stage.GetSessionLayer())
+lidar = stage.GetPrimAtPath("/Rover/base_link/laser/Lidar")
+lidar.GetAttribute("drawLines").Set(False)
+lidar.GetAttribute("drawPoints").Set(False)
+```
 
 For repository MCP control, launch a fresh Kit process with `start_isaac_sim.ps1 -Mcp` (or set `ROVER_MCP_ENABLED=1` in the local ignored `.env`). The launcher loads the sibling `isaacsim-mcp-server` extension and starts its HTTP server if needed. `scripts/diagnostics/isaac_mcp_call.py` lists and invokes MCP tools from the server's Python environment. `-Tracy` adds NVIDIA's profiler startup flags for an isolated diagnostic launch; it does not automatically capture a trace. Save the stage before closing a running Kit process to change these startup options.
 

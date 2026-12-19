@@ -176,12 +176,16 @@ check before changing stage timing or interpreting animations.
 `isaac/diagnostics/open_scene_on_start.py` expose two Isaac Sim 6.1 Kit render
 modes:
 
-- **`MinimalTextured`** (launcher default when OAK is enabled): sets
+- **`MinimalTextured`** (launcher default with or without OAK): sets
   `/rtx/rendermode = "MinimalRendering"` and `/rtx/minimal/mode = 2` (Textured
-  Diffuse), disabling indirect light transport for higher throughput.
-- **`RealTime`** (launcher default when `-NoOak` is set, or explicit
-  `-RenderMode RealTime`): sets `/rtx/rendermode = "RealTimePathTracing"` and
-  `/rtx/minimal/mode = 0` (Isaac Sim's default RTX Real-Time path-traced mode).
+  Diffuse), plus `/rtx/post/aa/op = 3`, disabling indirect light transport for
+  higher throughput.
+- **`RealTime`** (explicit `-RenderMode RealTime` or `ROVER_RENDER_MODE=RealTime`):
+  sets `/rtx/rendermode = "RealTimePathTracing"` and
+  keeps `/rtx/minimal/mode = 2`, with `/rtx/post/aa/op = 4` (DLAA). A December 18
+  live GUI comparison found that the previous minimal-mode value 0 made this
+  viewport black despite the RealTime selection; AA mode 4 gave a clean lit
+  image where mode 3 was heavily speckled. See the [live switch instructions](setup/launch.md).
 
 Do not compare the **~45 FPS** `RealTime` observation directly against the
 **30.21 Kit FPS** December 4 `MinimalTextured` run without accounting for

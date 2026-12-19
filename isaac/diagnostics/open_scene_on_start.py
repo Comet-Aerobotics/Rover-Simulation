@@ -343,11 +343,14 @@ async def _configure_scene():
                   flush=True)
 
         renderer_settings = carb.settings.get_settings()
+        # Keep color rendering enabled across renderer transitions. Mode 0
+        # produces a black viewport even with RealTimePathTracing selected.
+        renderer_settings.set("/rtx/minimal/mode", 2)
         if render_mode == "MinimalTextured":
-            renderer_settings.set("/rtx/minimal/mode", 2)
+            renderer_settings.set("/rtx/post/aa/op", 3)
             renderer_settings.set("/rtx/rendermode", "MinimalRendering")
         else:
-            renderer_settings.set("/rtx/minimal/mode", 0)
+            renderer_settings.set("/rtx/post/aa/op", 4)
             renderer_settings.set("/rtx/rendermode", "RealTimePathTracing")
         print(f"AIAA_RENDER_MODE {render_mode}", flush=True)
 

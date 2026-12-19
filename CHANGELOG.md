@@ -6,6 +6,13 @@ verification or remaining limit. See [AGENTS.md](AGENTS.md).
 
 ## Unreleased
 
+### 2026-12-18 — Restore lit RTX rendering while keeping Basic as the default
+
+- **Tackled:** Restore a clean regular-lighting view of the Conveyor Rover, make Basic/Regular changes reliable in a running Isaac Sim session, and keep Basic lighting as the startup default.
+- **Problem and services:** The December 3 Isaac Sim launch hook selected Minimal Textured by default and set `/rtx/minimal/mode=0` when requesting RTX Real-Time. On the current Isaac Sim 6.1 GUI, that combination produced an entirely black viewport. After changing the minimal mode to 2, the default AA mode 3 still left RTX imagery heavily speckled. The saved LunaLab lights were the same as in the historical Jackal scene; temporary brighter lights and a dome did not resolve the black frame.
+- **Fix:** `isaac/diagnostics/open_scene_on_start.py` now keeps `/rtx/minimal/mode=2` for both renderer selections, selects AA mode 3 for Basic and AA mode 4 for RealTime. `scripts/windows/start_isaac_sim.ps1` now defaults to Minimal Textured even with `-NoOak`; RealTime requires an explicit switch or environment setting. Documented the December 3 transition, the live switch sequence, and the distinction between old and current image-quality evidence in the launch and rendering guides.
+- **Verification and limits:** In the already-running Isaac Sim 6.1 GUI with `scenes/Rover_Simulation.usd`, a live A/B/A check showed RealTime black with minimal mode 0 and visible with mode 2; AA mode 4 removed the strong speckling seen with mode 3. A Basic → Regular live switch produced distinct visible captures with the rover in view. The temporary dome probe was removed; the lidar's ray/point debug overlay was hidden in the session layer. The live viewport was then returned to Basic mode. Checked launcher selection for default, `-NoOak`, explicit RealTime, and `ROVER_RENDER_MODE=RealTime` without starting Kit. Fresh-launch behavior with the edited hook, OAK image quality, and sustained driving in RealTime remain unverified. No scene light or canonical USD edit was made for this fix.
+
 ### 2026-12-16 — Archive the Jackal baseline and separate scene sources
 
 - **Tackled:** Move the previous Jackal simulation to `scenes/historical/jackal_base_simulation.usd`, keep `scenes/Rover_Simulation.usd` as the only maintained scene, and update scene paths throughout the repository.

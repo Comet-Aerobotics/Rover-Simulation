@@ -174,7 +174,7 @@ if ($oakResolution -notmatch '^([1-9][0-9]{0,3})x([1-9][0-9]{0,3})$' -or
 $env:AIAA_ROVER_OAK_RESOLUTION = $oakResolution
 $oakEnabled = -not ($NoOak -or $env:ROVER_OAK_ENABLED -eq '0')
 $env:AIAA_ROVER_OAK_ENABLED = if ($oakEnabled) { '1' } else { '0' }
-$selectedRenderMode = if ($RenderMode) { $RenderMode } elseif ($env:ROVER_RENDER_MODE) { $env:ROVER_RENDER_MODE } elseif ($oakEnabled) { 'MinimalTextured' } else { 'RealTime' }
+$selectedRenderMode = if ($RenderMode) { $RenderMode } elseif ($env:ROVER_RENDER_MODE) { $env:ROVER_RENDER_MODE } else { 'MinimalTextured' }
 if ($selectedRenderMode -ieq 'MinimalTextured') { $selectedRenderMode = 'MinimalTextured' }
 elseif ($selectedRenderMode -ieq 'RealTime') { $selectedRenderMode = 'RealTime' }
 else {

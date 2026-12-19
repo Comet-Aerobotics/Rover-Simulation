@@ -56,8 +56,12 @@ is a dated snapshot of the older configuration.
   with simplified lighting and a black sky. The full RTX Real-Time renderer
   measured about 22 Kit FPS on an untouched fresh launch; switching modes
   during playback sometimes raised it above the target, but that behavior
-  is not a validated startup configuration. Use the RealTime launcher option
-  when its appearance matters more than the measured throughput.
+  is not a validated startup configuration. Those were historical Jackal
+  measurements. A December 18 GUI check on the Conveyor Rover found that the
+  launch hook's `/rtx/minimal/mode=0` made RealTime black and AA mode 3 looked
+  heavily speckled. The hook now keeps minimal mode 2 and selects AA mode 4;
+  live switching produced a clean lit viewport, but a fresh launch and camera
+  payload check of the edited hook remain open. See [launch](setup/launch.md).
 - **Controller stopping and handling need calibration.** Holding Stadia
   button 0 after a neutral stick sample enabled forward/reverse driving in a
   physical test; release returned the requested Twist to zero. The teleop

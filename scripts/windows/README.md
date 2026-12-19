@@ -34,6 +34,8 @@ Windows launch orchestration for Isaac Sim and WSL/Docker, including diagnostics
 image and CameraInfo streams then stop, while drive, lidar, TF, and clock stay
 enabled. The [interface contract](../../docs/interfaces.md) defines the topic
 types and acceptance state for each launch mode.
+Basic lighting is the default with or without `-NoOak`. `-RenderMode RealTime` selects lit RTX rendering with DLAA; the [launch guide](../../docs/setup/launch.md)
+also shows how to switch Basic and regular lighting in an open GUI session.
 The normal camera/teleop launch passed a 30-second 1280×800 target probe at
 38.8 Kit FPS; a point-cloud consumer passed at 33.0 Kit FPS. See
 [performance analysis](../../docs/performance-analysis.md) for conditions and

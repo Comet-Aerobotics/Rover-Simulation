@@ -1,5 +1,27 @@
 # Isaac Sim performance investigation
 
+## December 18, 2026 rover lighting investigation
+
+Commit `f901e0f` on December 3 changed the launcher default to Minimal Textured,
+raised the OAK workload from 640×400 at 10 Hz to 1280×800 at 30 Hz, and added
+`/rtx/minimal/mode=0` to the RealTime launch branch. In the running Isaac Sim
+6.1 GUI on the canonical Conveyor Rover scene, RealTime with minimal mode 0
+rendered black. Changing only that value to 2 restored visible lighting; an
+A/B/A switch reproduced the black and visible states. The six ceiling lights
+had the same intensity and exposure as the historical Jackal scene. With the
+light probes removed, AA mode 3 produced heavy speckling, while mode 4 (DLAA)
+gave a clean lit rover image. A Basic → Regular live switch worked without
+reopening the scene. The launch hook now sets these values for RealTime; a
+fresh launch of the edited hook remains unverified. [Launch instructions](setup/launch.md)
+give the live switch commands.
+
+A separate 30-wall-second probe in the already-running full GUI, canonical
+Rover scene, RealTime mode with minimal mode 2 and AA mode 3, active 1280×800
+OAK at 30 Hz, measured 17.69 Kit updates/s. It was taken before the AA mode 4
+image-quality change and is not a performance result for the final setting.
+The older 40–45 FPS figure below used the historical Jackal/sand scene and a
+640×400, 10 Hz OAK workload, so it is not a matched comparison.
+
 ## December 4 full-stack benchmark and profiling
 
 A fresh headless Minimal Textured run with RTAB-Map, Nav2, 1280×800 RGB/depth,
