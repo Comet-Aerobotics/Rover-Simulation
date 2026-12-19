@@ -4,8 +4,7 @@ The teleop entry point is `scripts/windows/start_rover_all.ps1`, a short wrapper
 
 The [interface contract](../interfaces.md) shows which topics each mode
 publishes, the active owner, and the downstream consumers. Select one mode
-before launch: teleop owns `/cmd_vel` in the rover flow; Nav2 owns it in
-mapping mode.
+before launch: keyboard driving, joystick teleop, or Nav2 owns `/cmd_vel`.
 
 ## Choose a mode
 
@@ -13,6 +12,7 @@ mapping mode.
 | --- | --- |
 | `.\scripts\windows\start_rover_all.ps1 -Mode Diagnostics` | Checks WSL, Docker context, USB/joystick visibility, container and ROS state; does not start teleop |
 | `.\scripts\windows\start_rover_all.ps1` | Starts or reuses ROS container/teleop, and opens the canonical USD if Kit is closed |
+| `.\scripts\windows\start_isaac_sim.ps1` | Opens the canonical scene with GUI keyboard driving, without requiring a controller or ROS container |
 | `.\scripts\windows\start_rover_all.ps1 -SandDeformation` | Uses the generated sand derivative of the canonical scene with CPU physics and attaches live rut runtime when starting a fresh Kit process |
 | `.\scripts\windows\start_rover_all.ps1 -SandDeformation -NoOak` | Fast teleop: preserves driving, sand, lidar, TF, and clock while disabling OAK RGB/depth/CameraInfo publication |
 | `.\scripts\windows\start_rover_all.ps1 -SandDeformation -GpuPhysics` | Comparison run with GPU dynamics and GPU broadphase |
@@ -60,6 +60,8 @@ lidar.GetAttribute("drawLines").Set(False)
 lidar.GetAttribute("drawPoints").Set(False)
 ```
 
+Interactive Kit launches install `isaac/keyboard_drive.py` as a runtime helper. Click **Play**, focus the Isaac window, and use **W/S** for forward/reverse and **A/D** for left/right turning. Hold **Space** with W or S to double the requested linear speed; Space alone sends no motion. Normal requests are 0.15 m/s and 0.35 rad/s; accelerated linear requests are 0.30 m/s. Releasing the keys, pausing, or switching away from Isaac sends zero velocity. The helper temporarily removes Isaac's Space Play/Pause shortcut, so use the Play/Pause toolbar controls. It creates a `/cmd_vel` publisher only while driving and refuses to drive when joystick teleop or Nav2 already publishes that topic. To switch an existing joystick session to keyboard, run `.\scripts\windows\stop_rover.ps1`; the helper then becomes available in the already-open Kit session. For a keyboard-only fresh launch, run `.\scripts\windows\start_isaac_sim.ps1` directly; no USB controller or ROS container is needed. Headless launches do not install the keyboard helper.
+
 For repository MCP control, launch a fresh Kit process with `start_isaac_sim.ps1 -Mcp` (or set `ROVER_MCP_ENABLED=1` in the local ignored `.env`). The launcher loads the sibling `isaacsim-mcp-server` extension and starts its HTTP server if needed. `scripts/diagnostics/isaac_mcp_call.py` lists and invokes MCP tools from the server's Python environment. `-Tracy` adds NVIDIA's profiler startup flags for an isolated diagnostic launch; it does not automatically capture a trace. Save the stage before closing a running Kit process to change these startup options.
 
 The canonical scene authors CPU dynamics with MBP broadphase, so directly opening it uses CPU physics. The launch helper also selects CPU physics by default and prints `AIAA_PHYSICS_MODE cpu_dynamics=True broadphase=MBP`. Use `-GpuPhysics` for one GPU comparison run or set `ROVER_CPU_PHYSICS=0` in `.env`; the launcher override changes the mode in memory for that process. The existing `-CpuPhysics` switch is still accepted for explicit CPU selection. Do not pass both switches. In CPU sand mode, visible ruts update at the configured interval, while a collider beneath a wheel is rebuilt after that wheel clears the tile. This avoids the steering loss measured when CPU physics repeatedly replaced a contacted tile; physical contact with a new rut is therefore delayed until the tile is clear.
@@ -77,7 +79,7 @@ For repeatable Kit, camera, ROS, GPU, and Tracy measurements, follow the
 2. On Start, it checks local USB devices and discovers online Tailscale peers exporting USB/IP devices, then enumerates `/dev/input/jsN` in WSL. It asks which host/device to use when multiple choices are available and saves the selection in the local, ignored `.env`; no machine-specific settings need to be committed. If more than one joystick is present, Start can select one or a split-controller pair. The chosen node(s) are checked for readability inside Docker. For source-PC sharing, drivers, and Joy-Con 2 setup, see [remote controller setup](remote-controller.md).
 3. It checks the separate legacy `cometbot_dev` for duplicate Joy/teleop processes, reconciles `aiaa_rover_dev` with the current Compose configuration and DDS peers, and starts the selected Joy node layout and `teleop_publisher` if needed. It waits for those processes and opens WSL, Docker, and Joy monitor terminals.
 4. If Kit is closed, the Isaac launcher selects the canonical USD even when generated derivatives exist, configures bundled ROS Humble, the current Fast DDS peers, and the renderer, then opens the chosen USD using `isaac/diagnostics/open_scene_on_start.py`. The helper checks that only the scene drive graph is active and configures OAK size/rate and rendering mode before Play. Sand mode attaches `isaac/terrain/sand_runtime.py` after the stage composes.
-5. Press **Play**. The saved graphs then evaluate. Verify a nonzero Joy message, a nonzero `/cmd_vel`, an Isaac subscriber, and actual motion separately. For sensors, inspect actual image, scan, and TF payloads.
+5. Click **Play**. The saved graphs then evaluate. In joystick mode, verify a nonzero Joy message; in keyboard mode, press W and verify a nonzero `/cmd_vel`. In either mode, check the Isaac subscriber and actual motion separately. For sensors, inspect actual image, scan, and TF payloads.
 
 If any Isaac Sim/Kit process is already running, the launcher leaves its scene and environment untouched. This protects unsaved work but means a new `-Scene`, `-SandDeformation`, `-CpuPhysics`, `-GpuPhysics`, `-NoOak`, ROS domain, or middleware setting cannot take effect until you save and close the existing Kit process, then relaunch. The launcher creates a checked `_aiaa_rover_simulation_repo` junction under the Isaac installation because Kit's `--exec` parser does not accept the repository's spaced path reliably.
 

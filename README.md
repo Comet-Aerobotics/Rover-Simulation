@@ -11,7 +11,7 @@ The image and the December 4 mapping benchmark below show the previous Jackal sc
 * **Mapping and navigation:** On the historical Jackal scene, RTAB-Map RGB-D mapping, wheel-encoder `/odom`, Nav2, and `W1 → W2 → W3` waypoints completed a 60-second headless 1280×800/30 Hz camera and real-time simulation benchmark (see [Expected Results & Verification](#expected-results--verification) and [benchmarking](docs/benchmarking.md) for throughput and caveats).
 * **Terrain evaluation:** Exports the composed terrain mesh and RTAB-Map cloud/mesh, then compares aligned overlap with Chamfer distance and elevation RMSE.
 * **One scene of record:** `scenes/Rover_Simulation.usd` contains the Conveyor Rover Chassis in the 1 cm LunaLab terrain, with articulated wheels, OAK camera, lidar, physics, and ROS Action Graphs. The saved stage is standalone and contains no `/jackal` prim or references to it. The previous Jackal baseline is archived at `scenes/historical/jackal_base_simulation.usd`; the source CAD and terrain material are under `assets/`.
-* **Control & perception:** Joystick teleop or Nav2 publishes `/cmd_vel` to the Isaac drive graph while Isaac publishes rendered RGB and depth on `/oak/*`, VLP-16 LaserScan on `/scan`, and `/clock`. The current Conveyor Rover scene delivered these routes to WSL/Docker; drive handling still needs tuning.
+* **Control & perception:** Isaac keyboard driving, joystick teleop, or Nav2 publishes `/cmd_vel` to the Isaac drive graph while Isaac publishes rendered RGB and depth on `/oak/*`, VLP-16 LaserScan on `/scan`, and `/clock`. The current Conveyor Rover scene delivered these routes to WSL/Docker; drive handling still needs tuning.
 
 The [published interface contract](docs/interfaces.md) describes every current ROS topic, frame owner, export artifact, implementation path, and acceptance criterion. The [documentation index](docs/README.md) links the in-depth subsystem guides. Every commit must also update the [changelog](CHANGELOG.md) with the problem, affected service, fix, and verification; see [agent instructions](AGENTS.md).
 
@@ -19,8 +19,7 @@ The [published interface contract](docs/interfaces.md) describes every current R
 
 ## System Architecture
 
-The current simulation has two command modes. Teleop uses joystick input;
-mapping mode uses wheel odometry for `odom → base_link`, RTAB-Map for
+The current simulation has keyboard, joystick, and navigation command modes. Keyboard driving uses W/S for forward/reverse, A/D for turning, and Space to accelerate while held. Joystick teleop uses controller input. Mapping mode uses wheel odometry for `odom → base_link`, RTAB-Map for
 `map → odom`, and Nav2 for `/cmd_vel`.
 See [published interfaces](docs/interfaces.md) for the topic/frame contract
 and [mapping](docs/mapping.md) for launch, SLAM, navigation, and evaluation.
@@ -101,9 +100,11 @@ See the [mapping guide](docs/mapping.md) for TF ownership, checks, waypoints,
 and exports.
 
 Once Isaac Sim opens:
-1. Press **Play** (or spacebar) in Isaac Sim to start the PhysX simulation and ROS 2 bridges.
-2. Drive the rover using the configured gamepad. Stop the project teleop node
-   before starting any other `/cmd_vel` source.
+
+1. Click **Play** in Isaac Sim to start the PhysX simulation and ROS 2 bridges. Space is reserved for keyboard acceleration during this GUI session.
+2. Drive with the configured gamepad. For keyboard driving, first stop the joystick teleop node with `stop_rover.ps1`, focus the Isaac window, then use W/S, A/D, and hold Space for twice the speed. The keyboard publisher yields whenever another `/cmd_vel` publisher is present.
+
+To launch keyboard driving without a controller, start a fresh GUI session with `.\scripts\windows\start_isaac_sim.ps1`, click **Play**, and use the keys above. See the [launch guide](docs/setup/launch.md) for source ownership and verification.
 
 To stop teleop nodes while leaving Isaac Sim open:
 ```powershell

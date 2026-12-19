@@ -369,6 +369,12 @@ async def _configure_scene():
                 sys.path.insert(0, str(repo))
             from isaac.terrain.sand_runtime import start
             start(stage)
+        if os.environ.get("AIAA_ROVER_HEADLESS") != "1":
+            repo = Path(__file__).resolve().parents[2]
+            if str(repo) not in sys.path:
+                sys.path.insert(0, str(repo))
+            from isaac.keyboard_drive import start as start_keyboard_drive
+            start_keyboard_drive()
         if os.environ.get("AIAA_ROVER_HEADLESS") == "1":
             omni.timeline.get_timeline_interface().play()
             print("AIAA_HEADLESS_AUTOPLAY started", flush=True)

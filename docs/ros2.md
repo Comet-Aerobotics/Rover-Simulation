@@ -1,6 +1,6 @@
 # ROS 2 control and data flow
 
-ROS 2 Humble runs in `aiaa_rover_dev` under WSL/Docker. Isaac Sim runs on Windows with its ROS 2 Bridge. Both sides use Fast DDS (`rmw_fastrtps_cpp`) and normally domain 0. The default profiles use UDP discovery and dynamic TCP data transport so full-size camera images can cross Windows–WSL without the earlier UDP loss. The container has host networking in WSL and bind-mounts `/dev/input`; a Windows USB controller must also appear as `/dev/input/jsN` in WSL and be readable in the container. The launcher passes selected numeric device IDs to the Joy launch. The current working tree also supports an optional two-device layout for a split controller; the previously confirmed drive used a single controller.
+ROS 2 Humble runs in `aiaa_rover_dev` under WSL/Docker. Isaac Sim runs on Windows with its ROS 2 Bridge. Both sides use Fast DDS (`rmw_fastrtps_cpp`) and normally domain 0. The default profiles use UDP discovery and dynamic TCP data transport so full-size camera images can cross Windows–WSL without the earlier UDP loss. In joystick mode, the container has host networking in WSL and bind-mounts `/dev/input`; a Windows USB controller must also appear as `/dev/input/jsN` in WSL and be readable in the container. The launcher passes selected numeric device IDs to the Joy launch. The GUI keyboard mode reads keys in Kit and needs no USB controller or ROS container. The current working tree also supports an optional two-device layout for a split controller; the previously confirmed controller drive used a single device.
 
 The canonical `scenes/Rover_Simulation.usd` now routes the ROS graphs through
 `/Rover`. A December 16, 2026 full-GUI probe delivered image, CameraInfo, scan,
@@ -14,7 +14,9 @@ acceptance evidence. This guide expands the command, odometry, and runtime
 ownership details.
 
 ```text
-controller → joy_node → /joy → teleop_publisher → /cmd_vel
+controller → joy_node → /joy → teleop_publisher ─┐
+Isaac GUI W/S/A/D + Space → keyboard_drive.py ───┼→ /cmd_vel (one publisher at a time)
+Nav2 velocity smoother ──────────────────────────┘
                                              ↓ Fast DDS / ROS 2 Bridge
                                  Isaac drive graph → wheel articulation
 Isaac camera/lidar/pose/clock graphs → image, depth, scan, TF, odometry, clock
@@ -29,7 +31,7 @@ mapping launch hook → /joint_states → wheel_odometry → /odom + odom → ba
 | --- | --- | --- | --- |
 | `/joy` | `sensor_msgs/msg/Joy` | Docker `joy_node` → `teleop_publisher` | Axis values change with the selected controller |
 | `/joy_left`, `/joy_right` | `sensor_msgs/msg/Joy` | Optional paired Joy nodes → `teleop_publisher` | Both devices must be fresh; left axis 1 requests linear motion and right axis 0 requests turning in the current launch code |
-| `/cmd_vel` | `geometry_msgs/msg/Twist` | Teleop **or** Nav2 velocity smoother → Isaac drive graph | Run one command source at a time; verify subscriber and wheel response |
+| `/cmd_vel` | `geometry_msgs/msg/Twist` | Isaac GUI keyboard helper, teleop, **or** Nav2 velocity smoother → Isaac drive graph | Run one command source at a time; verify subscriber and wheel response |
 | `/oak/rgb/image_raw` | `sensor_msgs/msg/Image` | Isaac OAK graph → ROS consumers | Frame content, 1280 × 800 acceptance target, timestamps |
 | `/oak/depth` | `sensor_msgs/msg/Image` | Isaac OAK graph → ROS consumers | Encoding, depth units, usable pixels |
 | `/oak/rgb/camera_info`, `/oak/depth/camera_info` | `sensor_msgs/msg/CameraInfo` | Isaac camera-info helpers | Frame ID and calibration match corresponding stream |
@@ -42,6 +44,10 @@ mapping launch hook → /joint_states → wheel_odometry → /odom + odom → ba
 | `/clock` | `rosgraph_msgs/msg/Clock` | Isaac `ClockGraph` | Advances during Play; `/ROS2_Connection_Test` uses `/isaac_test_clock` |
 
 The canonical USD explicitly authors `/odom` and `/clock` on their graph publishers. Mapping mode changes Isaac's odometry topic in memory and disables its raw odom TF so `wheel_odometry` can own `odom → base_link`; RTAB-Map publishes the separate `map → odom` correction. Topic names alone cannot prove message content or synchronized timing. See [mapping](mapping.md), [sensors](sensors.md), and [Action Graphs](isaac/action-graph.md).
+
+### Isaac GUI keyboard driving
+
+The GUI launch hook starts [`isaac/keyboard_drive.py`](../isaac/keyboard_drive.py). It reads W/S for forward/reverse and A/D for turning, and Space doubles linear speed while held with W or S. It publishes `geometry_msgs/msg/Twist` on `/cmd_vel` at up to 20 wall Hz only while a direction key is held. The requested normal speeds are 0.15 m/s and 0.35 rad/s; Space raises the linear request to 0.30 m/s. It sends zero on release, pause, or loss of Isaac window focus. The helper checks the ROS graph and suppresses its publisher while another `/cmd_vel` publisher exists, so stop joystick teleop or Nav2 before keyboard driving. The saved USD remains the `/cmd_vel` subscriber and wheel controller. Space is no longer the GUI Play/Pause shortcut in this mode; click the toolbar Play button. A live GUI/WSL check on December 18, 2026 observed W produce `linear.x = 0.15` and release produce a zero Twist, with one Isaac subscriber. Space no longer paused playback. A synthetic held-key sequence through the live Kit helper produced `linear.x = 0.30` and then zero in WSL. Sustained physical-key drive and accelerated rover motion remain open.
 
 ### Wheel encoder odometry in mapping mode
 

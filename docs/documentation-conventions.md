@@ -50,8 +50,9 @@ checked.
   target; identify which role applies instead of implying all YAML is loaded.
 - Mapping launch hooks may add graph nodes or change publisher topics in
   memory. Explain that this does not permanently alter the canonical USD.
-- Teleop and Nav2 both publish `/cmd_vel`; describe them as separate modes and
-  avoid implying a mux or simultaneous ownership.
+- Isaac GUI keyboard drive, joystick teleop, and Nav2 can each publish
+  `/cmd_vel`; describe them as separate modes and avoid implying a mux or
+  simultaneous ownership.
 - Link to the implementation, not just a directory. Use repository-relative
   paths, exact topic spelling, ROS message types, SI units, and frame names.
 - Document scripts as read-only audit, artifact generator, scene writer, or

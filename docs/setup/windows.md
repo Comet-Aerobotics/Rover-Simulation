@@ -1,6 +1,6 @@
 # Windows host setup
 
-The observed installation uses Isaac Sim 6.1 at `C:\isaac-sim\_build\windows-x86_64\release`, WSL Ubuntu, Docker accessible from WSL, and `usbipd-win` for controller attachment. Local paths and ROS environment overrides belong in `.env` (copy `.env.example` first). Check the selected scene and controller before launching a live drive.
+The observed installation uses Isaac Sim 6.1 at `C:\isaac-sim\_build\windows-x86_64\release`, WSL Ubuntu, Docker accessible from WSL, and `usbipd-win` for controller attachment. Local paths and ROS environment overrides belong in `.env` (copy `.env.example` first). A USB controller is required for joystick teleop; GUI keyboard driving can launch directly through `start_isaac_sim.ps1` without one.
 
 The Windows scripts configure and start the host side; Isaac publishes sensor,
 clock, and pose data while its timeline plays. See the [published interface
@@ -12,7 +12,7 @@ for the precise mode-specific setup.
 | Isaac Sim 6.1 and bundled ROS Humble libraries | Scene/graph compatibility and Windows Bridge | `ISAAC_SIM_ROOT`, launcher output, Isaac extension log |
 | WSL 2 Ubuntu | Hosts Docker CLI and Linux input device | `wsl.exe --list --verbose` |
 | Docker engine from Ubuntu | Runs `aiaa_rover_dev`; Windows CLI may target another context | `wsl.exe -d Ubuntu --exec docker context show` |
-| USB/IP controller path | Exposes `/dev/input/jsN` to `joy_node` | `usbipd list`, then launcher Diagnostics |
+| USB/IP controller path (joystick mode) | Exposes `/dev/input/jsN` to `joy_node` | `usbipd list`, then launcher Diagnostics |
 | Fast DDS and matching ROS domain | Windows Isaac and WSL ROS participants must discover each other | `.env`, Compose environment, Kit startup log, ROS topic subscriber count |
 
 From the repository root:

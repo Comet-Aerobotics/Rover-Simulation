@@ -14,6 +14,7 @@ are in-memory. See the [interface contract](../docs/interfaces.md) and
 | `diagnostics/validate_action_graph.py` | Read-only saved graph audit |
 | `diagnostics/audit_scene_geometry.py` | Read-only composed mesh, collider, and camera inventory; counted 66 active Mesh prims in the current canonical scene |
 | `diagnostics/start_app_fps_probe.py` | Samples live Kit update FPS through the repository Isaac MCP extension; writes results under ignored `work/` |
+| `keyboard_drive.py` | GUI-only W/S/A/D rover commands with Space acceleration; publishes `/cmd_vel` while a direction is held and yields to joystick teleop or Nav2 publishers |
 | `diagnostics/inspect_stage.py`, `runtime_acceptance.py` | Stage inventory and controlled runtime checks |
 | `diagnostics/set_rover_mass.py` | Opt-in scene mass edit helper; inspect target before using |
 | `diagnostics/prepare_local_jackal_scene.py` | Writes a separate candidate with local Jackal references |

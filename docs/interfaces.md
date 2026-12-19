@@ -20,13 +20,13 @@ Isaac Sim and ROS 2 Humble communicate over the Isaac ROS 2 Bridge and Fast DDS.
 Both participants need the same `ROS_DOMAIN_ID` (default `0`) and compatible
 `rmw_fastrtps_cpp`; Isaac's timeline must be playing for its Action Graphs to
 evaluate. ROS nodes in mapping and navigation use `/clock` (`use_sim_time` is
-enabled). Start in one mode at a time because teleop and Nav2 both own the
-`/cmd_vel` command interface.
+enabled). Start in one mode at a time because keyboard drive, teleop, and Nav2
+share the `/cmd_vel` command interface.
 
 | Topic | Type | Publisher and mode | Why it exists / main consumer | Current check or status |
 | --- | --- | --- | --- | --- |
 | `/clock` | `rosgraph_msgs/msg/Clock` | Isaac `/Rover/ROS2_Graph/ClockGraph`, all Play modes | Gives ROS timestamps the same time base as simulation; used by sensor synchronization, TF, RTAB-Map, and Nav2 | Seen in canonical WSL acceptance; should advance during Play and stop while paused. `/isaac_test_clock` is diagnostic-only. |
-| `/cmd_vel` | `geometry_msgs/msg/Twist` | Teleop `teleop_publisher` **or** Nav2 velocity smoother | Shared planar motion request consumed by the Isaac `/Rover/ActionGraph` differential controller | Both paths drove the rover in recorded runs. Confirm one publisher, an Isaac subscriber, and actual motion independently. |
+| `/cmd_vel` | `geometry_msgs/msg/Twist` | Isaac GUI `keyboard_drive.py`, teleop `teleop_publisher`, **or** Nav2 velocity smoother | Shared planar motion request consumed by the Isaac `/Rover/ActionGraph` differential controller | Keyboard W produced `linear.x = 0.15` and release produced zero in a December 18 GUI/WSL check; joystick and Nav2 paths have separate recorded runs. Confirm one publisher, an Isaac subscriber, and actual motion independently. |
 | `/joy` | `sensor_msgs/msg/Joy` | `joy_node` in single-controller teleop | Carries the selected controller axes/buttons into the teleop mapping node | Check that selected axes change; USB visibility alone is not proof of correct HID mapping. |
 | `/joy_left`, `/joy_right` | `sensor_msgs/msg/Joy` | Two `joy_node` instances in optional paired teleop | Separates linear input (left axis 1) and steering (right axis 0) | Software pairing and timeout were checked; physical left/right assignment still needs operator confirmation. |
 | `/oak/rgb/image_raw` | `sensor_msgs/msg/Image` | Isaac `/ActionGraph`, when OAK is enabled | Rendered RGB for inspection and RTAB-Map RGB-D SLAM | Clean Minimal Textured teleop launch: 1280×800 RGB8, 38.66 images/s over 30 wall seconds, 30 Hz simulation-time stamps. |
@@ -109,7 +109,7 @@ Use this table to distinguish wiring from useful behavior. A topic in
 
 | Responsibility | Current implementation |
 | --- | --- |
-| ROS teleop inputs and `/cmd_vel` | `launch/teleop.launch.py`, `teleop_publisher.py`, `mapping.py`, `config/{joy,controller}.yaml` |
+| ROS teleop inputs and `/cmd_vel` | `isaac/keyboard_drive.py`, `launch/teleop.launch.py`, `teleop_publisher.py`, `mapping.py`, `config/{joy,controller}.yaml` |
 | Isaac sensor, drive, clock, and pose publishers | `scenes/Rover_Simulation.usd`, its composed assets, `/ActionGraph`, and `/Rover/ROS2_Graph/*` |
 | Mapping-mode `/joint_states` and odometry ownership | `scripts/windows/start_mapping.ps1`, `isaac/diagnostics/open_scene_on_start.py`, `launch/mapping.launch.py`, `wheel_odometry.py` |
 | RGB-D sync, SLAM, and Nav2 | `mapping.launch.py`, `navigation.launch.py`, `config/nav2.yaml` |

@@ -11,6 +11,7 @@ runtime, or GUI playback.
 | Check | Command or file | What it establishes |
 | --- | --- | --- |
 | Joystick mapping | `pytest ros2/cometbot_ws/src/cometbot_control/test/test_mapping.py` | Axis selection, shaping, deadzone, and missing-input behavior |
+| Keyboard mapping | `python -m unittest tests.test_keyboard_drive` | W/S/A/D sign, Space multiplier, and opposing-key cancellation; live key events and ROS delivery need GUI verification |
 | Terrain processing/model | `pytest tests/terrain/` | DEM grid and rut-field math |
 | Camera graph test | `pytest tests/integration/test_camera_graph.py` with USD bindings | Saved target, pose, and graph configuration; not pixels |
 | Normal terrain audit | `py terrain/validate.py scenes/Rover_Simulation.usd` | Topology and collider checks pass; strict source-DEM elevation comparison currently fails |
