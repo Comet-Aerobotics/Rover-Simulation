@@ -6,6 +6,13 @@ verification or remaining limit. See [AGENTS.md](AGENTS.md).
 
 ## Unreleased
 
+### 2026-12-18 — Record mechanical lead inputs for rover calibration
+
+- **Tackled:** Record the confirmed wheel mounting and the measurements still needed to calibrate the Conveyor Rover simulation.
+- **Problem and service:** The rover and scene guides treated suspension as unknown from the CAD export, while the mechanical lead had confirmed the physical rover uses fixed wheel mounts and independent left/right drive. The documentation workflow also lacked a clear method for measuring loaded wheel radius and center of mass; the Isaac Sim scene still uses provisional mass, tire radius, and steering calibration.
+- **Fix:** Updated `docs/rover.md`, `docs/known-issues.md`, `docs/handling-diagnostic-2026-12-16.md`, `scenes/README.md`, and the root README with the lead's no-suspension report, estimated no-regolith mass and center-of-mass direction, and measurement instructions. Kept estimates distinct from measured parameters and historical test results.
+- **Verification and limits:** Reviewed the documentation changes against the saved scene's existing fixed wheel topology and provisional values; Markdown diff and whitespace checks passed. This was a documentation-only update. Loaded rolling radius, mass, center of mass, motor limits, slip, and handling have not been measured or validated on the physical rover, and no Isaac Sim acceptance run was performed for these notes.
+
 ### 2026-12-18 — Restore lit RTX rendering while keeping Basic as the default
 
 - **Tackled:** Restore a clean regular-lighting view of the Conveyor Rover, make Basic/Regular changes reliable in a running Isaac Sim session, and keep Basic lighting as the startup default.

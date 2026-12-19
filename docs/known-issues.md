@@ -29,8 +29,9 @@ is a dated snapshot of the older configuration.
   Unsaved tests of solver iterations, a motor-force cap, lower drive damping,
   and compliant sphere contact did not clear the forward stall. A spring-joint
   topology trial did not produce a valid articulation result and was discarded.
-  The imported CAD gives wheel dimensions but no wheel suspension, mass, or
-  motor specification. Physical mounting, tire properties, mapping/Nav2, and
+  The imported CAD gives wheel dimensions but no mass or
+  motor specification. The mechanical lead confirms fixed wheel mounts;
+  loaded tire properties, mapping/Nav2, and
   turn-rate calibration remain open.
 - **Isaac startup still emits vendor warnings.** The missing LunaLab textures,
   invalid window icon, and TGS velocity-iteration warning were addressed.
